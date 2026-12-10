@@ -63,6 +63,8 @@ Test at three levels:
 - Invalid currency, amount, date, cycle, status, and category are rejected.
 - Dashboard totals match seeded records in the account default currency and disclose conversion provenance.
 - Upcoming excludes paused/cancelled subscriptions.
+- In-app reminders (`GET /api/notifications`) are owner-scoped, ACTIVE-only, appear once the OQ-08 reminder time passes, and repeated reads return the same list (no duplicate delivery). Covered by `tests/unit/reminders-expenses.test.ts`.
+- One-time expenses: CRUD, future `spentAt` rejected, soft delete/restore/history, counted only in the month of `spentAt`.
 - SQLite foreign keys and migrations behave as expected.
 
 ## 4. UI manual / browser checks
@@ -98,23 +100,36 @@ Test at three levels:
 
 ## 5. MVP acceptance criteria
 
-- [ ] User can register, log in, log out, and retrieve current account.
-- [ ] Private API routes require a valid session.
-- [ ] All record operations enforce owner scoping.
-- [ ] Subscription CRUD works.
-- [ ] Mark-as-renewed updates the next billing date according to documented rules.
-- [ ] Monthly recurring amounts are correct in the account default currency with conversion provenance.
-- [ ] Warranty CRUD works.
-- [ ] Warranty state is derived correctly from the end date.
-- [ ] Dashboard summary displays correct values.
-- [ ] Upcoming shows overdue and future items correctly.
-- [ ] Core workflows work at 360px and 390px phone widths.
-- [ ] Desktop layout remains usable; tablet may be delivered later.
-- [ ] Loading, empty, validation, and error states are present.
-- [ ] Critical unit and server/API tests pass.
-- [ ] Nuxt production build succeeds.
-- [ ] SQLite database persists across server restarts and backup/restore is documented.
-- [ ] README explains local setup without exposing secrets.
+- [x] User can register, log in, log out, and retrieve current account.
+- [x] Private API routes require a valid session.
+- [x] All record operations enforce owner scoping.
+- [x] Subscription CRUD works.
+- [x] Mark-as-renewed updates the next billing date according to documented rules.
+- [x] Monthly recurring amounts are correct in the account default currency with conversion provenance.
+- [x] Warranty CRUD works.
+- [x] Warranty state is derived correctly from the end date.
+- [x] Dashboard summary displays correct values.
+- [x] Upcoming shows overdue and future items correctly.
+- [x] Core workflows work at 360px and 390px phone widths. (Pages were rendered and audited in headless Chrome. Form submits were verified through the API and the smoke script, not by tapping on a real device.)
+- [x] Desktop layout remains usable; tablet may be delivered later. (768×1024 and 1024×768 were checked too.)
+- [x] Loading, empty, validation, and error states are present.
+- [x] Critical unit and server/API tests pass.
+- [x] Nuxt production build succeeds.
+- [x] SQLite database persists across server restarts and backup/restore is documented.
+- [x] README explains local setup without exposing secrets.
+
+Evidence (2026-12-10):
+- `npm test`: 10 files, 93 tests.
+- `npm run build`.
+- `npm run smoke:api`: 0 failures, including cross-account 404s and persistence across a restart.
+- Headless-Chrome audit: 18 pages × 5 viewports.
+- Backup/restore was rehearsed (see README).
+
+**Not release-ready yet.** These remain open:
+- Real-user email delivery: needs a domain verified in Resend and `MAIL_FROM`/`APP_URL` set (Task 4 code is done and was tested against Resend's test address).
+- Email and push reminders (deferred).
+- Exact field limits (OQ-06).
+- Owner visual sign-off on Nuxt UI.
 
 ## 6. Defect severity
 

@@ -2,7 +2,7 @@
 
 ## 1. Architecture overview
 
-Product rules follow `docs/01-product/`. Reminder provider/scheduler/deployment and password-change session-revocation mechanics remain open; this document does not select them.
+Product rules follow `docs/01-product/`. Reminder provider/scheduler/deployment and password-change session-revocation mechanics remain open; this document does not select them. Schema foundations implement account and record timezones, soft deletion, audit history, one-use auth tokens, and last-good FX-rate storage without choosing OQ-dependent behavior.
 
 Use one Nuxt fullstack application. Nuxt renders the responsive UI and Nitro provides same-origin REST API handlers. Drizzle accesses a local SQLite database. There is no separate NestJS service in the MVP.
 
@@ -73,15 +73,15 @@ my-renewals/
 │   │   ├── dashboard/
 │   │   └── upcoming/
 │   ├── database/
-│   │   ├── schema/
-│   │   ├── migrations/
+│   │   ├── schema.ts
 │   │   └── index.ts
 │   ├── services/
 │   └── utils/
 ├── shared/
 │   ├── schemas/
 │   └── types/
-├── data/                 # local SQLite file; gitignored
+├── .data/                # local SQLite file; gitignored
+├── drizzle/              # checked-in SQL migrations
 ├── drizzle.config.ts
 ├── nuxt.config.ts
 ├── package.json
@@ -100,10 +100,13 @@ Keep server-only imports inside `server/`. Do not import database clients, auth 
 - `server/api/upcoming`: upcoming/overdue aggregation.
 - `server/api/account`: owner-scoped timezone, default-currency, and monthly-cap settings; cap conversion behavior remains gated by OQ-02/OQ-03.
 - `server/database`: Drizzle client, schema, and migration configuration.
+- `server/database/schema.ts`: users/account preferences, subscriptions, warranties, audit events, hashed auth tokens, and cached FX pairs. Keep the monthly cap on `users` only after its representation is approved; do not add expense or delivery tables while their OQs remain open.
 - `server/services`: reusable business logic and query orchestration.
 - `server/utils`: authenticated-user helpers, date helpers, money helpers, and API error helpers.
 
 Keep route handlers thin: parse request, validate with Zod, resolve the session user, call a service, return a safe response. Do not put all business logic directly in route files.
+
+FX and budget (Task 7): `server/services/exchange-rates.ts` fetches server-side only, never from the browser, and stores the last good rate. `server/services/budget.ts` computes the current month's totals with exact fractions (`server/utils/money.ts`) and rounds half-up only on the values it returns.
 
 ## 5. Frontend responsibilities
 
@@ -112,7 +115,7 @@ Keep route handlers thin: parse request, validate with Zod, resolve the session 
 - Use `useFetch`/`useAsyncData` for page data and `$fetch` for mutations.
 - Use `useUserSession()` for the current signed-in user.
 - Route middleware is for user experience only; server handlers must independently enforce authentication and record ownership.
-- Subscription and warranty due/purchase/end values include time and a timezone override, falling back to account timezone; blank time means 00:00. Exact serialization/storage format remains an implementation detail.
+- Subscription and warranty due/purchase/end values use `YYYY-MM-DDTHH:mm:ss` local wall-clock text without an offset plus an IANA timezone override; null timezone falls back to the account timezone. Blank input time is stored as `00:00:00`.
 - Keep all user-facing text centralized or organized consistently for future localization.
 - Use Nuxt UI components for controls and Tailwind CSS v4 for responsive layout. Keep app-specific compositions in feature folders.
 
@@ -134,32 +137,35 @@ Keep route handlers thin: parse request, validate with Zod, resolve the session 
 - Base path: `/api`.
 - JSON request/response bodies.
 - Subscription/warranty due, purchase, and end values are datetime with a record timezone override and account-timezone fallback; blank time means 00:00. Do not use the old date-only contract.
-- API accepts monetary values as decimal strings and converts them to integer minor units before storing. API responses convert minor units back to decimal strings.
+- API accepts monetary values as decimal strings and converts them exactly to SQLite 64-bit integer minor units (`bigint` in server code). API responses convert minor units back to decimal strings. Never pass amounts through floating-point arithmetic.
 - Use pagination for list endpoints and cap page size.
 - Use one consistent error response shape; do not expose stack traces or SQL errors.
 - Derive user ID from the sealed session.
 
 ## 8. Database and money conventions
 
-- Use Drizzle SQLite schema definitions and checked-in SQL migrations.
+- Use Drizzle SQLite schema definitions and checked-in forward SQL migrations under `drizzle/`; rebuild changed tables by copying all old columns and values.
 - Enable and verify SQLite foreign-key enforcement.
 - Keep the database file in a persistent writable directory configured through environment/runtime config; do not write it into a disposable build directory.
 - Use `better-sqlite3` with the Drizzle SQLite dialect. Do not use experimental `node:sqlite` for the MVP.
-- Store money as integer minor units plus an ISO 4217 currency code. Determine allowed fraction digits from `Intl.NumberFormat`; validate input precision before conversion.
-- Convert subscription costs to account default currency using `fawazahmed0/exchange-api`; retain the last good rate/time and show original amount, rate, and time. Cap conversion, yearly/FX rounding, and no-cache behavior remain open.
+- Store money as SQLite 64-bit integer minor units plus an ISO 4217 currency code. Use SQLite safe-integer reads for exact `bigint` amounts; derive allowed fraction digits from `Intl.NumberFormat` and reject input precision beyond the currency's minor-unit precision. Format through an exact decimal string.
+- Convert subscription costs to account default currency using `fawazahmed0/exchange-api`; `fx_rates` stores a decimal rate string and observation time per pair. Cap conversion, yearly/FX rounding, record snapshot/live behavior, and no-cache behavior remain open.
 - Enable a suitable SQLite journal mode only after testing it on the target filesystem. Back up the database regularly and test restore.
 
 ## 9. Date utilities
 
-Create dedicated tested helpers for:
+Create domain helpers in `server/utils/` for:
 
-- `addBillingInterval(date, cycle)`
-- `calculateRenewalDate(currentDueDate, renewedAt, cycle)`
-- `calculateMonthlyEquivalent(amountMinor, cycle, currency)`
-- `getSubscriptionDueState(date, reminderDays, today)`
-- `getWarrantyState(warrantyEndsAt, today)`
+- `addBillingInterval(localDateTime, cycle)` with month-end clamping.
+- `calculateRenewalDate(currentDueDate, renewedAt, cycle)` using local wall-clock values in the same record timezone.
+- `calculateMonthlyEquivalent(amountMinor, cycle, currency)` returning an exact numerator/denominator; yearly values are divided by 12 without choosing OQ-04 rounding/display policy.
+- `getSubscriptionDueState(dueAt, reminderDays, now, timeZone)` implements accepted BR-07 using local calendar dates: overdue before today, due today on today, upcoming after today through the inclusive `reminderDays` boundary, and `null` outside those states. With `reminderDays=0`, only overdue and due-today states are returned.
+- `getWarrantyState(warrantyEndsAt, now, timeZone)` implements accepted BR-08 using local calendar dates and the inclusive 30-day expiring-soon window.
+- `isRestoreEligible(deletedAt, now)` with the approved seven-day boundary.
+- `parseDecimalToMinorUnits` and `formatCurrencyMinor` without float conversion.
 
-Use calendar-aware arithmetic for the approved datetime/timezone rules; blank time means 00:00. Do not assume the old date-only contract.
+Use local calendar arithmetic for business datetimes and IANA timezone conversion for date-based states. Lifecycle, audit, auth-token, and FX observation times remain UTC epoch milliseconds, matching the existing storage style. Do not assume the old date-only contract.
+These local state helpers use the record timezone, falling back to the account timezone at the call site. They do not schedule reminder delivery. In-app reminders (`server/services/reminders.ts`) are computed when read under OQ-08: due date in the record timezone minus `reminderDays`, at 00:00 in the account timezone, stepped back one day at a time until it is before the due instant. There is no scheduler and no stored delivery state, so nothing is reported as sent and nothing is sent twice.
 
 ## 10. Data flow
 
@@ -189,7 +195,7 @@ SQLite MVP deployment must remain a single application instance using one persis
 | ADR-002 | Use one Nuxt fullstack app with Nitro API routes; no separate NestJS service in MVP | Accepted for MVP |
 | ADR-003 | Use SQLite + Drizzle + better-sqlite3 | Accepted for MVP |
 | ADR-004 | Use nuxt-auth-utils sealed cookie sessions; no custom JWT implementation | Accepted for MVP |
-| ADR-005 | In-app/email/push reminders at account-local 00:00 using `reminderDays`; provider/scheduler/retry design unresolved | Product behavior accepted; implementation open |
+| ADR-005 | In-app/email/push reminders at account-local 00:00 using `reminderDays`; provider/scheduler/retry design unresolved | In-app implemented (computed on read); email/push provider/scheduler deferred |
 | ADR-006 | Default-currency conversion via `fawazahmed0/exchange-api`, last-good-rate fallback, visible provenance | Product behavior accepted; rounding/no-cache detail open |
 | ADR-007 | Use Nuxt data composables; no Pinia unless needed | Accepted for MVP |
 | ADR-008 | Extract to NestJS/PostgreSQL only as a later learning/scaling exercise | Deferred |

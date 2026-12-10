@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# API-flow smoke test against the production build (run `npm run build` first).
+# Uses a throwaway SQLite file and a random session secret; never touches .data/.
+# Usage: bash scripts/smoke-api.sh [port]
+set -u
+cd "$(dirname "$0")/.."
+PORT=${1:-3998}
+B=http://localhost:$PORT
+TMP=$(mktemp -d)
+export DATABASE_PATH=$TMP/smoke.db NUXT_APP_SECRET=$(openssl rand -base64 32) PORT
+FAILS=0
+PID=
+
+start() {
+  node .output/server/index.mjs >"$TMP/server.log" 2>&1 & PID=$!
+  for _ in $(seq 1 40); do curl -s -o /dev/null "$B/login" && return 0; sleep 0.5; done
+  echo "server did not start"; cat "$TMP/server.log"; exit 1
+}
+stop() { [ -n "$PID" ] && kill "$PID" 2>/dev/null; wait "$PID" 2>/dev/null; PID=; }
+trap 'stop; rm -rf "$TMP"' EXIT
+
+# check <label> <expected status> <curl args...>; body is left in $TMP/body
+check() {
+  local label=$1 want=$2; shift 2
+  local got; got=$(curl -s -o "$TMP/body" -w '%{http_code}' -H 'content-type: application/json' "$@")
+  if [ "$got" = "$want" ]; then printf 'ok   %-34s %s\n' "$label" "$got"
+  else printf 'FAIL %-34s want %s got %s: %s\n' "$label" "$want" "$got" "$(head -c 200 "$TMP/body")"; FAILS=$((FAILS + 1)); fi
+}
+id() { sed -n 's/^{"data":{"id":"\([^"]*\)".*/\1/p' "$TMP/body"; }
+# curl skips Secure cookies over plain http, so pass the session cookie explicitly.
+login() {
+  curl -s -o /dev/null -H 'content-type: application/json' -d "{\"email\":\"$1\",\"password\":\"Abcdefg1\"}" "$B/api/auth/register"
+  session "$1"
+}
+session() {
+  echo "Cookie: nuxt-auth-session=$(curl -s -D - -o /dev/null -H 'content-type: application/json' \
+    -d "{\"email\":\"$1\",\"password\":\"Abcdefg1\"}" "$B/api/auth/login" | sed -n 's/^[Ss]et-[Cc]ookie: nuxt-auth-session=\([^;]*\);.*/\1/p')"
+}
+
+npm run db:migrate >/dev/null 2>&1 || { echo "migrate failed"; exit 1; }
+start
+
+check 'register' 201 -d '{"email":"smoke-a@example.test","password":"Abcdefg1"}' "$B/api/auth/register"
+check 'register duplicate (case) looks the same' 201 -d '{"email":"SMOKE-A@example.test","password":"Abcdefg1"}' "$B/api/auth/register"
+check 'login wrong password' 401 -d '{"email":"smoke-a@example.test","password":"Wrong1234"}' "$B/api/auth/login"
+A=$(login smoke-a@example.test)
+O=$(login smoke-b@example.test)
+check 'me' 200 -H "$A" "$B/api/auth/me"
+check 'unauthenticated list' 401 "$B/api/subscriptions"
+
+check 'subscription create' 201 -H "$A" -d '{"name":"Smoke sub","amount":"100000","currency":"VND","billingCycle":"MONTHLY","nextBillingDate":"2026-01-05T00:00:00"}' "$B/api/subscriptions"
+S=$(id)
+check 'subscription renew' 200 -H "$A" -d '{}' "$B/api/subscriptions/$S/renew"
+check 'subscription other owner 404' 404 -H "$O" "$B/api/subscriptions/$S"
+check 'subscription other owner patch 404' 404 -H "$O" -X PATCH -d '{"name":"x"}' "$B/api/subscriptions/$S"
+check 'subscription delete' 200 -H "$A" -X DELETE "$B/api/subscriptions/$S"
+check 'subscription restore' 200 -H "$A" -X POST "$B/api/subscriptions/$S/restore"
+check 'subscription history' 200 -H "$A" "$B/api/subscriptions/$S/history"
+
+check 'warranty create' 201 -H "$A" -d '{"name":"Smoke laptop","category":"Điện tử","purchaseDate":"2024-01-01T00:00:00","warrantyEndsAt":"2025-01-01T00:00:00"}' "$B/api/warranties"
+W=$(id)
+grep -q '"state":"EXPIRED"' "$TMP/body" && echo 'ok   warranty state EXPIRED' || { echo 'FAIL warranty state'; FAILS=$((FAILS + 1)); }
+check 'warranty delete' 200 -H "$A" -X DELETE "$B/api/warranties/$W"
+check 'warranty restore' 200 -H "$A" -X POST "$B/api/warranties/$W/restore"
+check 'warranty other owner 404' 404 -H "$O" -X DELETE "$B/api/warranties/$W"
+
+check 'expense create' 201 -H "$A" -d '{"name":"Smoke expense","amount":"5000","currency":"VND","spentAt":"2025-01-01T00:00:00"}' "$B/api/expenses"
+E=$(id)
+check 'expense patch' 200 -H "$A" -X PATCH -d '{"name":"Smoke expense 2"}' "$B/api/expenses/$E"
+check 'expense other owner 404' 404 -H "$O" "$B/api/expenses/$E"
+check 'expense delete' 200 -H "$A" -X DELETE "$B/api/expenses/$E"
+check 'expense restore' 200 -H "$A" -X POST "$B/api/expenses/$E/restore"
+check 'list limit 101 rejected' 400 -H "$A" "$B/api/expenses?limit=101"
+
+check 'account patch' 200 -H "$A" -X PATCH -d '{"monthlyCap":"500000"}' "$B/api/account"
+check 'budget summary' 200 -H "$A" "$B/api/budget"
+check 'budget preview invalid' 400 -H "$A" -d '{"kind":"expense","amount":"-1","currency":"VND"}' "$B/api/budget/preview"
+check 'dashboard summary' 200 -H "$A" "$B/api/dashboard/summary"
+check 'upcoming' 200 -H "$A" "$B/api/upcoming"
+check 'notifications' 200 -H "$A" "$B/api/notifications"
+check 'other owner sees nothing' 200 -H "$O" "$B/api/subscriptions"
+grep -q '"totalItems":0' "$TMP/body" && echo 'ok   other owner list empty' || { echo 'FAIL other owner list'; FAILS=$((FAILS + 1)); }
+
+# Persistence: restart the server on the same database file; the sealed session must survive too.
+stop; start
+check 'persisted after restart' 200 -H "$A" "$B/api/subscriptions/$S"
+check 'logout' 204 -H "$A" -X POST "$B/api/auth/logout"
+
+# Changing the password revokes every session of that account, including the caller's.
+C1=$(login smoke-c@example.test)
+C2=$(session smoke-c@example.test)
+check 'change password' 204 -H "$C1" -d '{"currentPassword":"Abcdefg1","newPassword":"Newpass12"}' "$B/api/auth/change-password"
+check 'caller session revoked' 401 -H "$C1" "$B/api/auth/me"
+check 'other session revoked' 401 -H "$C2" "$B/api/auth/me"
+
+curl -s -D - -o /dev/null "$B/login" | grep -qi '^x-frame-options: DENY' && echo 'ok   security headers' || { echo 'FAIL security headers'; FAILS=$((FAILS + 1)); }
+
+echo "failures: $FAILS"
+exit $((FAILS > 0))

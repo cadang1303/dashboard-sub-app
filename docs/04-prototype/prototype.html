@@ -1,0 +1,1179 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F4F7FA">
+  <title>MyRenewals — Prototype review</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+      --frost: #F4F7FA;
+      --white: #FFFFFF;
+      --ink: #183042;
+      --cobalt: #356AE6;
+      --cobalt-deep: #2F61D1;
+      --electric-sky: #B9D2FF;
+      --chartreuse: #D6E85E;
+      --tide: #2F7F76;
+      --amber: #A85A24;
+      --danger: #B42318;
+      --warning: #8A4B00;
+      --slate: #465867;
+      --rule: #D7E0E8;
+      --control: #7C8B98;
+      --disabled: #687784;
+      --surface-subtle: #EAF0F5;
+      --tide-wash: #EAF5F2;
+      --amber-wash: #FFF3E8;
+      --danger-wash: #FDECEA;
+      --blue-wash: #EDF2FF;
+      --radius-control: 4px;
+      --radius-card: 8px;
+      --radius-dialog: 12px;
+      --sidebar-width: 236px;
+      --shell-offset: max(0px, calc((100vw - 1600px) / 2));
+      --shadow-dialog: 0 12px 32px rgb(24 48 66 / 18%);
+      font-family: "Source Sans 3", "Segoe UI", Arial, sans-serif;
+      color: var(--ink);
+      background: var(--frost);
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; background: var(--frost); }
+    button, input, select, textarea { font: inherit; }
+    button { color: inherit; }
+    a { color: var(--cobalt-deep); text-underline-offset: 3px; }
+    :focus-visible { outline: 2px solid var(--cobalt-deep); outline-offset: 2px; }
+    .skip-link { position: fixed; z-index: 50; top: 8px; left: 8px; transform: translateY(-160%); padding: 10px 14px; background: var(--ink); color: var(--white); }
+    .skip-link:focus { transform: translateY(0); }
+    .prototype-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 20px;
+      max-width: 1600px; margin: 0 auto; padding: 12px 28px 12px calc(var(--sidebar-width) + 28px);
+      color: var(--slate); font-size: 13px;
+    }
+    .prototype-bar strong { color: var(--ink); font-weight: 600; }
+    .preview-controls { display: flex; align-items: center; gap: 8px; }
+    .preview-controls label { font-size: 12px; }
+    .preview-controls select {
+      min-height: 36px; padding: 5px 32px 5px 10px; border: 1px solid var(--control);
+      border-radius: var(--radius-control); background: var(--white); color: var(--ink);
+    }
+    .app-frame {
+      display: block;
+      max-width: 1600px; min-height: calc(100vh - 56px); margin: 0 auto;
+      border: 1px solid var(--rule); background: var(--white);
+    }
+    .sidebar {
+      display: flex; flex-direction: column; gap: 32px; padding: 24px 16px 20px;
+      position: fixed; z-index: 10; top: 0; bottom: 0; left: var(--shell-offset); width: var(--sidebar-width); overflow: hidden;
+      border-right: 1px solid var(--rule); background: var(--white);
+    }
+    .sidebar nav { width: 100%; min-height: 0; flex: 1; overflow-y: auto; }
+    .brand { display: flex; align-items: center; gap: 11px; padding: 0 10px; }
+    .brand-mark {
+      display: grid; width: 34px; height: 34px; place-items: center;
+      border-radius: 9px 9px 9px 3px; background: var(--cobalt); color: var(--white);
+    }
+    .brand-mark svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .brand-mark-dot { fill: var(--chartreuse); stroke: var(--chartreuse); }
+    .brand-name { font-family: "Space Grotesk", "Segoe UI", sans-serif; font-size: 20px; font-weight: 600; letter-spacing: -.25px; }
+    .nav-label { margin: 0 10px 4px; color: var(--slate); font-size: 12px; }
+    .nav-list { display: grid; gap: 4px; }
+    .nav-link {
+      display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 11px;
+      border-left: 3px solid transparent; border-radius: 4px; color: var(--slate);
+      text-decoration: none; font-size: 15px; font-weight: 600;
+    }
+    .nav-link:hover { background: var(--surface-subtle); color: var(--ink); }
+    .nav-link[aria-current="page"] { border-left-color: var(--cobalt); background: var(--blue-wash); color: var(--ink); }
+    .nav-icon { display: grid; width: 21px; height: 21px; place-items: center; flex: 0 0 21px; }
+    .nav-icon svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .account-block { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; margin-top: auto; padding: 16px 8px 2px; border-top: 1px solid var(--rule); }
+    .avatar { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 50%; background: var(--surface-subtle); color: var(--ink); font-weight: 600; }
+    .account-name { font-weight: 600; font-size: 14px; }
+    .account-currency { color: var(--slate); font-size: 12px; }
+    main { min-width: 0; margin-left: var(--sidebar-width); padding: 35px clamp(24px, 4vw, 56px) 56px; }
+    .page { display: none; width: 100%; max-width: 1260px; margin: 0 auto; }
+    .page.is-active { display: block; }
+    .page-content { display: block; }
+    .page-content:not(.is-visible) { display: none; }
+    .page-header { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
+    .eyebrow { margin: 0 0 7px; color: var(--slate); font-size: 14px; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1, h2, h3 { font-family: "Space Grotesk", "Segoe UI", sans-serif; color: var(--ink); }
+    h1 { margin-bottom: 4px; font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -.4px; }
+    h2 { margin-bottom: 0; font-size: 20px; line-height: 28px; font-weight: 600; }
+    h3 { margin-bottom: 8px; font-size: 16px; line-height: 24px; font-weight: 600; }
+    .subhead { margin: 0; color: var(--slate); font-size: 15px; }
+    .back-link { display: inline-flex; align-items: center; min-height: 40px; margin: 0 0 5px; color: var(--cobalt-deep); font-size: 14px; font-weight: 600; text-decoration: none; }
+    .back-link:hover { text-decoration: underline; }
+    .button {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 42px; padding: 0 16px; border: 1px solid transparent;
+      border-radius: var(--radius-control); cursor: pointer; text-decoration: none;
+      font-weight: 600; line-height: 1.15; transition: background-color .14s, border-color .14s, color .14s;
+    }
+    .button-primary { background: var(--cobalt); color: var(--white); }
+    .button-primary:hover { background: #2E5FCF; }
+    .button-primary:active { background: #244FB8; }
+    .button-secondary { border-color: var(--control); background: var(--white); color: var(--ink); }
+    .button-secondary:hover { background: var(--surface-subtle); }
+    .button-quiet { background: transparent; color: var(--cobalt-deep); }
+    .button-quiet:hover { background: var(--blue-wash); }
+    .button-danger { background: var(--danger); color: var(--white); }
+    button:disabled, .button:disabled { cursor: not-allowed; border-color: var(--rule); background: var(--surface-subtle); color: var(--slate); opacity: 1; }
+    input:disabled, select:disabled, textarea:disabled { border-color: var(--rule); background: var(--surface-subtle); color: var(--slate); }
+    .nav-link[aria-disabled="true"], .bottom-nav-item[aria-disabled="true"] { color: var(--disabled); cursor: not-allowed; opacity: .72; }
+    .nav-link[aria-disabled="true"]:hover { background: transparent; color: var(--disabled); }
+    .nav-scope, .bottom-nav-scope { display: block; color: var(--disabled); font-size: 10px; font-weight: 400; line-height: 1.2; }
+    .nav-link[aria-current="page"] .nav-text { display: block; }
+    .button svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .rule { border: 0; border-top: 1px solid var(--rule); }
+    .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .section-heading h2 { font-size: 20px; }
+    .text-link { color: var(--cobalt-deep); font-weight: 600; font-size: 14px; }
+
+    /* Monthly statement: the monthly commitment leads, then the due-date ledger. */
+    .dash-statement {
+      display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(320px, .85fr); gap: 32px;
+      margin: 4px 0 24px; padding: 24px 0; border-top: 3px solid var(--ink); border-bottom: 1px solid var(--rule);
+    }
+    .dash-statement-primary { display: flex; min-width: 0; flex-direction: column; justify-content: center; padding-right: 32px; border-right: 1px solid var(--rule); }
+    .dash-statement-kicker { margin: 0 0 8px; color: var(--slate); font-size: 16px; }
+    .dash-statement-amount { margin: 0; color: var(--ink); font: 600 32px/40px "Space Grotesk", "Segoe UI", sans-serif; letter-spacing: -.6px; font-variant-numeric: tabular-nums; }
+    .dash-statement-period { margin: 10px 0 0; color: var(--slate); font-size: 14px; }
+    .dash-facts { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--rule); color: var(--slate); font-size: 13px; }
+    .dash-facts span { display: inline-flex; align-items: baseline; gap: 6px; }
+    .dash-facts strong { color: var(--ink); font: 600 21px/1 "Space Grotesk", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+    .dash-limit { display: flex; min-width: 0; flex-direction: column; justify-content: center; padding: 3px 0; }
+    .dash-limit-heading { margin: 0 0 8px; color: var(--slate); font-size: 15px; }
+    .dash-limit-amount { margin: 0; font: 600 32px/40px "Space Grotesk", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+    .dash-cap-line { display: flex; justify-content: space-between; gap: 12px; margin-top: 18px; font-size: 13px; }
+    .dash-cap-line span:first-child { color: var(--slate); }
+    .dash-cap-line strong { font-variant-numeric: tabular-nums; }
+    .dash-cap-track { height: 8px; margin: 9px 0 7px; overflow: hidden; border-radius: 999px; background: var(--surface-subtle); }
+    .dash-cap-fill { width: 92.3%; height: 100%; border-radius: inherit; background: var(--tide); }
+    .dash-cap-foot { display: flex; justify-content: space-between; gap: 12px; color: var(--slate); font-size: 12px; }
+    .dash-cap-note { margin: 9px 0 0; color: var(--slate); font-size: 12px; }
+    .dash-today {
+      display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; align-items: center; gap: 16px;
+      min-height: 62px; margin: 0 0 16px; padding: 12px 16px; border-left: 3px solid var(--amber); background: var(--amber-wash);
+    }
+    .dash-today-label { color: var(--warning); font-weight: 600; font-size: 14px; }
+    .dash-today-record { display: flex; align-items: baseline; flex-wrap: wrap; gap: 7px 13px; min-width: 0; }
+    .dash-today-record strong { font-weight: 600; }
+    .dash-today-time, .dash-today-type { color: var(--slate); font-size: 13px; }
+    .dash-today-cost { white-space: nowrap; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+    .dash-layout { display: grid; grid-template-areas: "upcoming categories" "trend activity"; grid-template-columns: minmax(0, 1.38fr) minmax(300px, .82fr); column-gap: 40px; align-items: start; }
+    .dash-main-column, .dash-side-column { display: contents; }
+    .dash-band { min-width: 0; padding: 24px 0; border-top: 1px solid var(--rule); }
+    .dash-upcoming { grid-area: upcoming; }
+    .dash-categories { grid-area: categories; }
+    .dash-trend { grid-area: trend; }
+    .dash-activity-panel { grid-area: activity; }
+    .dash-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; margin-bottom: 13px; }
+    .dash-section-head h2 { margin: 0; }
+    .dash-section-note { margin: -4px 0 12px; color: var(--slate); font-size: 13px; }
+    .dash-link { min-height: 36px; display: inline-flex; align-items: center; color: var(--cobalt-deep); font-size: 14px; font-weight: 600; text-underline-offset: 3px; }
+    .dash-link:hover { color: var(--ink); text-decoration-thickness: 2px; }
+    .dash-renewals { border-top: 1px solid var(--rule); }
+    .dash-renewal {
+      display: grid; grid-template-columns: 82px minmax(0, 1fr) auto; gap: 13px; align-items: center;
+      min-height: 72px; padding: 10px 8px; border-bottom: 1px solid var(--rule); color: inherit; text-decoration: none;
+      border-left: 2px solid transparent; transition: background-color .16s, border-color .16s;
+    }
+    .dash-renewal:hover, .dash-renewal:focus-visible { border-left-color: var(--cobalt); background: var(--surface-subtle); }
+    .dash-renewal-date { color: var(--cobalt-deep); font-size: 14px; font-weight: 600; line-height: 1.45; font-variant-numeric: tabular-nums; }
+    .dash-renewal:first-child .dash-renewal-date { padding: 8px; background: var(--electric-sky); color: var(--ink); }
+    .next-marker { display: inline-block; margin-bottom: 3px; padding: 2px 5px; background: var(--chartreuse); color: var(--ink); font-size: 10px; font-weight: 700; line-height: 1.2; }
+    .dash-renewal-title { display: block; margin-bottom: 3px; font-weight: 600; }
+    .dash-renewal-meta { display: block; color: var(--slate); font-size: 13px; }
+    .dash-fx-note { display: block; margin-top: 3px; color: var(--slate); font-size: 12px; line-height: 1.4; }
+    .dash-renewal-price { text-align: right; white-space: nowrap; font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; }
+    .dash-renewal-price small { display: block; margin-top: 3px; color: var(--slate); font-size: 12px; font-weight: 400; }
+    .dash-category-bar { display: flex; height: 11px; margin: 5px 0 16px; overflow: hidden; border-radius: 999px; background: var(--surface-subtle); }
+    .dash-category-bar span { display: block; height: 100%; }
+    .dash-cat-cloud { width: 32.86%; background: var(--cobalt); }
+    .dash-cat-media { width: 41.36%; background: var(--tide); }
+    .dash-cat-tools { width: 25.78%; background: var(--ink); }
+    .dash-category-list { display: grid; gap: 11px; }
+    .dash-category-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; align-items: baseline; font-size: 13px; }
+    .dash-category-label { display: flex; align-items: center; gap: 8px; color: var(--slate); }
+    .dash-category-label i { width: 9px; height: 9px; flex: 0 0 9px; border-radius: 2px; }
+    .dash-category-row strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+    .dash-category-row small { grid-column: 1 / -1; margin: -4px 0 0 16px; color: var(--slate); font-size: 12px; }
+    .dash-chart { width: 100%; height: auto; overflow: visible; }
+    .dash-chart text { fill: var(--slate); font: 14px "Source Sans 3", "Segoe UI", Arial, sans-serif; }
+    .dash-chart .gridline { stroke: var(--rule); stroke-width: 1; }
+    .dash-chart .trend-area { fill: var(--blue-wash); }
+    .dash-chart .trend-line { fill: none; stroke: var(--cobalt); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+    .dash-chart .trend-point { fill: var(--white); stroke: var(--cobalt); stroke-width: 3; cursor: help; }
+    .dash-chart .trend-point:hover, .dash-chart .trend-point:focus { fill: var(--cobalt); outline: none; r: 6; }
+    .dash-chart-caption { display: flex; justify-content: space-between; gap: 12px; margin-top: 5px; color: var(--slate); font-size: 12px; }
+    .dash-activity { display: grid; }
+    .dash-activity-row { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 11px; align-items: center; min-height: 55px; border-bottom: 1px solid var(--rule); }
+    .dash-activity-mark { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 50%; background: var(--surface-subtle); color: var(--cobalt-deep); }
+    .dash-activity-mark svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .dash-activity-copy strong { display: block; margin-bottom: 2px; font-size: 13px; font-weight: 600; }
+    .dash-activity-copy span, .dash-activity-time { color: var(--slate); font-size: 12px; }
+    .dash-activity-time { white-space: nowrap; }
+    .dash-chart-table { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+    .dash-trend-list { display: none; }
+    .status {
+      display: inline-flex; align-items: center; gap: 6px; width: fit-content; padding: 4px 8px;
+      border-radius: 999px; font-size: 13px; line-height: 1.25; font-weight: 600; white-space: nowrap;
+    }
+    .status:before { content: ""; width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: currentColor; }
+    .status-due { color: var(--warning); background: var(--amber-wash); }
+    .status-due:before { width: 10px; height: 9px; flex-basis: 10px; border-radius: 0; background: var(--amber); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+    .status-active { color: var(--ink); background: var(--tide-wash); }
+    .status-active:before { width: 10px; height: 6px; flex-basis: 10px; border: 0; border-bottom: 2px solid var(--tide); border-left: 2px solid var(--tide); border-radius: 0; background: transparent; transform: rotate(-45deg) translateY(-1px); }
+    .status-paused { color: var(--slate); background: var(--surface-subtle); }
+    .status-paused:before { width: 9px; height: 10px; flex-basis: 9px; border-radius: 0; background: linear-gradient(90deg, currentColor 0 30%, transparent 30% 70%, currentColor 70%); }
+    .status-cancelled { color: var(--danger); background: var(--danger-wash); }
+    .status-cancelled:before { width: 10px; height: 10px; flex-basis: 10px; border-radius: 0; background: linear-gradient(45deg, transparent 44%, currentColor 44% 56%, transparent 56%), linear-gradient(-45deg, transparent 44%, currentColor 44% 56%, transparent 56%); }
+    .status-upcoming { color: var(--cobalt-deep); background: var(--blue-wash); }
+    .status-upcoming:before { width: 9px; height: 9px; flex-basis: 9px; background: var(--cobalt); }
+
+    /* Subscription list */
+    .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; padding-bottom: 15px; border-bottom: 1px solid var(--rule); }
+    .search-box { position: relative; flex: 1; max-width: 480px; }
+    .search-box svg { position: absolute; top: 12px; left: 12px; width: 18px; height: 18px; stroke: var(--slate); fill: none; stroke-width: 1.7; }
+    .field, .search-input, .select-field, .date-field, .text-area {
+      width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid var(--control);
+      border-radius: var(--radius-control); background: var(--white); color: var(--ink);
+    }
+    .search-input { padding-left: 39px; }
+    .field::placeholder, .search-input::placeholder, .text-area::placeholder { color: var(--slate); opacity: 1; }
+    .filter-panel { display: none; grid-template-columns: repeat(4, minmax(130px, 1fr)); gap: 12px; margin: 0 0 18px; padding: 16px 0; border: 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); border-radius: 0; background: transparent; }
+    .filter-panel.is-open { display: grid; }
+    .filter-panel label, .form-field label { display: block; margin-bottom: 6px; color: var(--ink); font-size: 14px; line-height: 20px; font-weight: 600; }
+    .form-field label span[aria-hidden="true"] { color: var(--danger); font-weight: 700; }
+    .price-filter { grid-column: span 2; min-width: 0; }
+    .filter-panel-label { display: block; margin-bottom: 6px; color: var(--ink); font-size: 14px; line-height: 20px; font-weight: 600; }
+    .price-range-values { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 4px; color: var(--slate); font-size: 12px; }
+    .price-range-values output { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+    .double-range { position: relative; height: 28px; touch-action: pan-y; }
+    .double-range-track { position: absolute; top: 11px; right: 1px; left: 1px; height: 4px; border-radius: 999px; background: var(--rule); }
+    .double-range-track span { position: absolute; top: 0; height: 100%; border-radius: inherit; background: var(--cobalt); }
+    .range-slider { position: absolute; z-index: 2; top: 0; left: 0; width: 100%; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 0; appearance: none; background: transparent; pointer-events: none; outline: none; }
+    .range-slider::-webkit-slider-runnable-track { height: 4px; background: transparent; }
+    .range-slider::-moz-range-track { height: 4px; background: transparent; }
+    .range-slider::-webkit-slider-thumb { width: 18px; height: 18px; margin-top: -7px; border: 3px solid var(--white); border-radius: 50%; appearance: none; background: var(--cobalt); box-shadow: 0 0 0 1px var(--cobalt-deep); pointer-events: auto; cursor: grab; }
+    .range-slider::-moz-range-thumb { width: 12px; height: 12px; border: 3px solid var(--white); border-radius: 50%; background: var(--cobalt); box-shadow: 0 0 0 1px var(--cobalt-deep); pointer-events: auto; cursor: grab; }
+    .range-slider:focus-visible::-webkit-slider-thumb, .range-slider:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px var(--white), 0 0 0 4px var(--cobalt-deep); }
+    .range-slider:disabled { border: 0; background: transparent; opacity: .55; }
+    .filter-actions { display: flex; align-items: end; gap: 7px; grid-column: 1 / -1; }
+    .result-meta { display: flex; align-items: center; justify-content: space-between; margin: 20px 0 8px; color: var(--slate); font-size: 13px; }
+    .table-wrap { overflow-x: auto; border-top: 0; }
+    .table-wrap.is-empty { display: none; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th { padding: 12px 12px; color: var(--slate); font-size: 12px; font-weight: 600; white-space: nowrap; }
+    td { padding: 14px 12px; border-top: 1px solid var(--rule); font-size: 14px; vertical-align: middle; }
+    .subscription-table th { padding: 12px 14px; border-bottom: 1px solid var(--rule); }
+    .subscription-table td { padding: 12px 14px; border-top: 0; border-bottom: 1px solid var(--rule); }
+    .subscription-table th:nth-child(5), .subscription-table td:nth-child(5), .subscription-table th:last-child, .subscription-table td:last-child { text-align: right; }
+    .subscription-table tbody tr:hover { background: var(--surface-subtle); }
+    .due-cell-content { display: flex; align-items: center; gap: 9px; min-width: 105px; }
+    .due-day { display: block; width: auto; height: auto; flex: 0 0 auto; color: var(--ink); font: 600 22px/1 "Space Grotesk", "Segoe UI", sans-serif; letter-spacing: -.4px; font-variant-numeric: tabular-nums; }
+    .due-date-copy { display: grid; gap: 2px; color: var(--ink); font-size: 13px; line-height: 1.25; white-space: nowrap; }
+    .due-date-copy span:last-child { color: var(--slate); font-size: 12px; font-variant-numeric: tabular-nums; }
+    .service-cell { display: flex; align-items: center; gap: 11px; min-width: 170px; }
+    .service-mark { display: grid; width: 30px; height: 30px; flex: 0 0 30px; place-items: center; border-bottom: 2px solid var(--cobalt); background: transparent; color: var(--cobalt-deep); font: 600 14px "Space Grotesk", sans-serif; }
+    .service-name { display: block; font-weight: 600; }
+    .service-provider { display: block; margin-top: 2px; color: var(--slate); font-size: 12px; }
+    .money { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .sub-row-action { min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--cobalt-deep); cursor: pointer; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+    .deleted-link { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin-left: auto; color: var(--cobalt-deep); font-size: 14px; font-weight: 600; text-decoration: none; }
+    .deleted-link:hover { text-decoration: underline; }
+    .deleted-link[aria-disabled="true"] { color: var(--disabled); cursor: not-allowed; }
+    .mobile-records { display: none; }
+    .inline-message { margin: 0 0 16px; padding: 11px 14px; border-left: 3px solid var(--tide); background: var(--tide-wash); color: var(--ink); font-size: 14px; }
+    .inline-message.error { border-color: var(--danger); background: var(--danger-wash); color: var(--danger); }
+    .inline-message.warning { border-color: var(--amber); background: var(--amber-wash); color: var(--warning); }
+
+    /* Subscription form */
+    .form-layout { display: grid; gap: 0; }
+    .form-section { min-width: 0; margin: 0; padding: 24px 0; border: 0; border-top: 1px solid var(--rule); border-radius: 0; background: transparent; }
+    .form-section h2 { margin-bottom: 18px; font-size: 21px; }
+    .cost-info-layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(245px, .8fr); align-items: start; gap: 42px; margin-bottom: 24px; }
+    .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .form-field { min-width: 0; }
+    .form-field.full { grid-column: 1 / -1; }
+    .field-hint { margin: 5px 0 0; color: var(--slate); font-size: 12px; }
+    .text-area { min-height: 80px; resize: vertical; }
+    .currency-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 8px; }
+    .form-aside { min-width: 0; padding-top: 16px; border-top: 3px solid var(--ink); }
+    .aside-card { margin: 0 0 24px; padding: 0 0 20px; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; background: transparent; }
+    .aside-card h2 { margin-bottom: 14px; font-size: 18px; }
+    .conversion { display: grid; gap: 8px; }
+    .conversion-lead { display: grid; gap: 4px; margin-bottom: 14px; }
+    .conversion-lead span { color: var(--slate); font-size: 13px; }
+    .conversion-lead strong { color: var(--ink); font: 600 29px/1.15 "Space Grotesk", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+    .conversion-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 13px; }
+    .conversion-line span:first-child { color: var(--slate); }
+    .conversion-line strong { font-variant-numeric: tabular-nums; text-align: right; }
+    .aside-note { margin: 12px 0 0; padding-top: 11px; border-top: 1px solid var(--rule); color: var(--slate); font-size: 12px; line-height: 1.5; }
+    .cap-meter { height: 7px; margin: 13px 0 8px; overflow: hidden; border-radius: 999px; background: var(--surface-subtle); }
+    .cap-meter span { display: block; width: 86%; height: 100%; border-radius: inherit; background: var(--tide); }
+    .cap-meter.over span { width: 100%; background: var(--amber); }
+    .form-actions { display: flex; justify-content: end; gap: 9px; padding: 2px 0 10px; }
+    .error-text { display: block; margin: 5px 0 0; color: var(--danger); font-size: 13px; }
+    .error-text[hidden] { display: none; }
+    .has-error .field { border-color: var(--danger); }
+    .field[aria-invalid="true"], .date-field[aria-invalid="true"] { border-color: var(--danger); }
+    .has-error .error-text { display: block; }
+    .state-card { display: none; min-height: 310px; align-items: center; justify-content: center; padding: 32px; border: 1px solid var(--rule); border-radius: var(--radius-card); background: var(--white); text-align: center; }
+    .state-card.is-visible { display: flex; }
+    #subscriptions .state-card.is-visible, #form .state-card.is-visible { min-height: 270px; align-items: flex-start; justify-content: flex-start; padding: 28px 0; border: 0; border-top: 1px solid var(--rule); border-radius: 0; background: transparent; text-align: left; }
+    #subscriptions .state-card-inner, #form .state-card-inner { max-width: 560px; }
+    #subscriptions .state-symbol, #form .state-symbol { width: 42px; height: 42px; margin: 0 0 15px; border-radius: 4px; background: #B9D2FF; color: var(--ink); }
+    .state-card-inner { max-width: 430px; }
+    .state-card h2 { margin-bottom: 8px; }
+    .state-card p { margin-bottom: 16px; color: var(--slate); }
+    .state-symbol { display: grid; width: 46px; height: 46px; place-items: center; margin: 0 auto 14px; border-radius: 50%; background: var(--blue-wash); color: var(--cobalt-deep); font-size: 22px; }
+    .skeleton { display: none; }
+    .skeleton.is-visible { display: block; }
+    .skeleton-line { height: 16px; margin: 16px 0; border-radius: 3px; background: linear-gradient(90deg, var(--surface-subtle) 25%, var(--white) 45%, var(--surface-subtle) 65%); background-size: 220% 100%; animation: shimmer 1.4s ease-in-out infinite; }
+    .skeleton-block { height: 110px; margin: 16px 0; border-radius: var(--radius-card); background: #EAF0F5; }
+    @keyframes shimmer { to { background-position: -220% 0; } }
+    .disabled-note { display: none; margin: 0 0 14px; padding: 10px 13px; border: 1px solid var(--rule); background: var(--surface-subtle); color: var(--slate); font-size: 13px; }
+    [data-state="disabled"] .disabled-note { display: block; }
+    [data-state="disabled"] .page-content { opacity: .55; }
+    .toast {
+      position: fixed; z-index: 20; right: 24px; bottom: 24px; max-width: min(420px, calc(100vw - 32px));
+      padding: 14px 18px; border-left: 4px solid var(--tide); border-radius: var(--radius-control);
+      background: var(--white); box-shadow: var(--shadow-dialog); color: var(--ink); font-size: 14px;
+    }
+    .modal-backdrop { position: fixed; z-index: 30; inset: 0; display: none; place-items: center; padding: 18px; background: rgb(24 48 66 / 42%); }
+    .modal-backdrop.is-open { display: grid; }
+    .modal { width: min(480px, 100%); max-height: calc(100vh - 36px); overflow: auto; overscroll-behavior: contain; padding: 24px; border-radius: var(--radius-dialog); background: var(--white); box-shadow: var(--shadow-dialog); }
+    .modal h2 { margin-bottom: 9px; font-size: 22px; }
+    .modal p { color: var(--slate); line-height: 1.5; }
+    .modal-actions { display: flex; justify-content: end; gap: 9px; margin-top: 20px; }
+    .bottom-nav { display: none; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+    @media (max-width: 1023px) {
+      :root { --sidebar-width: 205px; }
+      main { padding-right: 28px; padding-left: 28px; }
+      .cost-info-layout { grid-template-columns: minmax(0, 1.3fr) minmax(230px, .8fr); gap: 28px; }
+      .price-filter { grid-column: 1 / -1; }
+      .filter-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .dash-statement { grid-template-columns: minmax(0, 1.1fr) minmax(280px, .9fr); gap: 24px; }
+      .dash-statement-primary { padding-right: 24px; }
+      .dash-layout { grid-template-areas: "upcoming categories" "trend trend" "activity activity"; grid-template-columns: minmax(0, 1.15fr) minmax(260px, .85fr); column-gap: 28px; }
+    }
+    @media (max-width: 820px) {
+      :root { --sidebar-width: 176px; }
+      .sidebar { align-items: stretch; padding-right: 12px; padding-left: 12px; }
+      .brand { padding: 0; }
+      .brand-name, .nav-label, .nav-link .nav-text, .account-info { display: none; }
+      .nav-list { width: 100%; }
+      .nav-link { justify-content: center; padding: 0; }
+      .nav-link[aria-current="page"] { justify-content: flex-start; padding: 0 8px; }
+      .account-block { justify-content: center; width: 100%; padding-right: 0; padding-left: 0; }
+      .cost-info-layout { grid-template-columns: 1fr; gap: 20px; }
+      .form-aside { position: static; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; padding-top: 18px; }
+      .aside-card { margin-bottom: 0; }
+      .filter-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .dash-statement { grid-template-columns: minmax(0, 1fr) minmax(260px, .9fr); gap: 24px; }
+      .dash-statement-amount { font-size: 32px; }
+      .dash-layout { grid-template-columns: minmax(0, 1.1fr) minmax(260px, .9fr); column-gap: 24px; }
+    }
+    @media (max-width: 767px) {
+      .prototype-bar { align-items: flex-start; flex-direction: column; gap: 8px; padding: 10px 16px; }
+      .app-frame { display: block; min-height: calc(100vh - 96px); border-right: 0; border-left: 0; }
+      .sidebar { display: none; }
+      main { margin-left: 0; padding: 26px 16px calc(124px + env(safe-area-inset-bottom)); }
+      .page-header { align-items: flex-start; flex-direction: column; gap: 16px; margin-bottom: 24px; }
+      .page-header .button { width: 100%; }
+      h1 { font-size: 28px; }
+      .button { min-height: 44px; }
+      .dash-link { min-height: 44px; }
+      .toolbar { align-items: stretch; flex-wrap: wrap; }
+      .search-box { flex-basis: 100%; max-width: none; }
+      .toolbar > .button { flex: 1; }
+      .toolbar > .deleted-link { flex: 1; justify-content: center; }
+      .search-input, .field, .select-field, .date-field { min-height: 44px; }
+      .filter-panel { grid-template-columns: 1fr 1fr; padding: 12px; }
+      .table-wrap { display: none; }
+      .mobile-records { display: grid; gap: 0; }
+      .mobile-card { padding: 15px 0 7px; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; background: transparent; }
+      .mobile-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .mobile-card .service-cell { min-width: 0; }
+      .mobile-card-main { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 11px; padding: 10px 0; border-top: 1px solid var(--rule); }
+      .mobile-card-date { display: flex; align-items: center; gap: 8px; }
+      .mobile-card-cost { display: grid; gap: 2px; text-align: right; }
+      .mobile-card-cost span, .mobile-card-cycle { color: var(--slate); font-size: 12px; }
+      .mobile-card-cost strong { color: var(--ink); font-size: 15px; font-variant-numeric: tabular-nums; }
+      .mobile-card-footer { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+      .form-section { padding: 20px 0 24px; }
+      .field-grid { grid-template-columns: 1fr; gap: 14px; }
+      .form-field.full { grid-column: auto; }
+      .form-aside { grid-template-columns: 1fr; gap: 14px; }
+      .dash-statement { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 20px; padding: 20px 0; }
+      .dash-statement-primary { padding: 0 0 16px; border-right: 0; border-bottom: 1px solid var(--rule); }
+      .dash-statement-amount { font-size: 32px; letter-spacing: -.6px; }
+      .dash-facts { gap: 8px 16px; margin-top: 16px; }
+      .dash-limit { padding: 0; }
+      .dash-limit-amount { font-size: 32px; }
+      .dash-today { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; margin-bottom: 20px; padding: 12px; }
+      .dash-today-label { grid-column: 1 / -1; }
+      .dash-today-record { gap: 5px 9px; }
+      .dash-today-cost { grid-column: 2; grid-row: 2; }
+      .dash-band { padding: 20px 0; }
+      .dash-layout { grid-template-areas: "upcoming" "categories" "trend" "activity"; grid-template-columns: minmax(0, 1fr); column-gap: 0; }
+      .dash-renewal { grid-template-columns: 63px minmax(0, 1fr) auto; gap: 9px; min-height: 75px; padding: 9px 2px; }
+      .dash-renewal:hover, .dash-renewal:focus-visible { padding-right: 2px; padding-left: 2px; }
+      .dash-renewal-date { font-size: 12px; }
+      .dash-renewal:first-child .dash-renewal-date { padding: 6px; }
+      .next-marker { font-size: 9px; }
+      .dash-renewal-price { font-size: 13px; }
+      .dash-renewal-price small { font-size: 11px; }
+      .dash-activity-row { grid-template-columns: 35px minmax(0, 1fr) auto; gap: 8px; }
+      .dash-activity-time { font-size: 11px; }
+      .dash-chart { display: none; }
+      .dash-chart-table { display: none; }
+      .dash-trend-list { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
+      .dash-trend-list li { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 13px; }
+      .trend-month { color: var(--slate); }
+      .trend-track { height: 7px; overflow: hidden; background: var(--surface-subtle); }
+      .trend-bar { display: block; height: 100%; background: var(--cobalt); }
+      .trend-value { font-variant-numeric: tabular-nums; font-weight: 600; }
+      .form-actions { position: fixed; z-index: 8; right: 0; bottom: calc(58px + env(safe-area-inset-bottom)); left: 0; justify-content: stretch; padding: 10px 16px; border-top: 1px solid var(--rule); background: var(--white); }
+      .form-actions .button { flex: 1; }
+      .bottom-nav { position: fixed; z-index: 9; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--rule); background: var(--white); }
+      .bottom-nav a, .bottom-nav-item { display: grid; min-height: 48px; place-items: center; align-content: center; gap: 2px; border-radius: 4px; color: var(--slate); text-decoration: none; font-size: 11px; font-weight: 600; }
+      .bottom-nav a[aria-current="page"] { background: var(--blue-wash); color: var(--cobalt-deep); }
+      .bottom-nav-scope { font-size: 9px; }
+      .bottom-nav svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+      .toast { right: 12px; bottom: 75px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *:before, *:after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#mainContent">Bỏ qua điều hướng</a>
+  <header class="prototype-bar" aria-label="Prototype controls">
+    <div><strong>MyRenewals</strong> · Prototype review <span aria-hidden="true">/</span> dữ liệu minh họa</div>
+    <div class="preview-controls">
+      <label for="statePreview">Trạng thái xem trước</label>
+      <select id="statePreview" aria-label="Chọn trạng thái xem trước">
+        <option value="default">Mặc định</option>
+        <option value="loading">Đang tải</option>
+        <option value="empty">Trống</option>
+        <option value="error">Lỗi</option>
+        <option value="success">Thành công</option>
+        <option value="disabled">Đang xử lý</option>
+      </select>
+    </div>
+  </header>
+
+  <div class="app-frame">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 7V3m0 4h-4M20 7a8 8 0 0 0-14.5-2M4 17v4m0-4h4m-4 0a8 8 0 0 0 14.5 2"/><circle class="brand-mark-dot" cx="12" cy="12" r="2.2"/></svg></span><span class="brand-name">MyRenewals</span></div>
+      <nav aria-label="Điều hướng chính">
+        <p class="nav-label">Không gian của bạn</p>
+        <div class="nav-list">
+          <a class="nav-link" href="#dashboard" data-go="dashboard" aria-current="page" aria-label="Tổng quan"><span class="nav-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3.5 10 8.5-7 8.5 7v10a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/></svg></span><span class="nav-text">Tổng quan</span></a>
+          <a class="nav-link" href="#subscriptions" data-go="subscriptions" aria-label="Gói định kỳ"><span class="nav-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M8 14h3"/></svg></span><span class="nav-text">Gói định kỳ</span></a>
+          <span class="nav-link" aria-disabled="true" aria-label="Bảo hành, chưa dựng trong prototype" title="Trang này chưa có trong prototype"><span class="nav-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5-3.5 8.3-8 10-4.5-1.7-8-5-8-10V6z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg></span><span class="nav-text">Bảo hành <small class="nav-scope">Chưa dựng</small></span></span>
+          <span class="nav-link" aria-disabled="true" aria-label="Sắp đến hạn, chưa dựng trong prototype" title="Trang này chưa có trong prototype"><span class="nav-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="nav-text">Sắp đến hạn <small class="nav-scope">Chưa dựng</small></span></span>
+        </div>
+      </nav>
+      <div class="account-block"><span class="avatar" aria-hidden="true">M</span><span class="account-info"><span class="account-name">Minh Anh</span><br><span class="account-currency">VND · Asia/Ho_Chi_Minh</span></span></div>
+    </aside>
+
+    <main id="mainContent" tabindex="-1">
+      <section class="page is-active" id="dashboard" data-page="dashboard" data-state="default" aria-labelledby="dashboardTitle">
+        <div class="page-header">
+          <div><p class="eyebrow"><time id="dashboardDate"></time></p><h1 id="dashboardTitle">Tình hình định kỳ</h1><p class="subhead">Chi phí tháng, hạn mức và những mốc sắp tới.</p></div>
+        </div>
+        <div class="state-card" data-view="empty"><div class="state-card-inner"><div class="state-symbol" aria-hidden="true">⌁</div><h2>Chưa có kỳ đến hạn</h2><p>Thêm một dịch vụ để bắt đầu theo dõi lịch gia hạn và chi phí.</p><button class="button button-primary" data-go="form">Thêm</button></div></div>
+        <div class="state-card" data-view="error"><div class="state-card-inner"><div class="state-symbol" aria-hidden="true">!</div><h2>Chưa tải được lịch</h2><p>Thông tin tổng quan chưa sẵn sàng. Thử tải lại phần dữ liệu này.</p><button class="button button-secondary" data-retry="dashboard">Thử lại</button></div></div>
+        <div class="state-card" data-view="success"><div class="state-card-inner"><div class="state-symbol" aria-hidden="true">✓</div><h2>Đã cập nhật</h2><p>Thông tin subscription đã được lưu và tổng quan được làm mới.</p><button class="button button-quiet" data-state-reset>Xem dashboard</button></div></div>
+        <div class="state-card" data-view="disabled"><div class="state-card-inner"><div class="state-symbol" aria-hidden="true">…</div><h2>Đang cập nhật dữ liệu</h2><p>Các liên kết tạm thời chưa khả dụng trong lúc cập nhật.</p></div></div>
+        <div class="skeleton" data-view="loading" aria-label="Đang tải dashboard"><div class="skeleton-block"></div><div class="skeleton-line" style="width:62%"></div><div class="skeleton-block"></div><div class="skeleton-line" style="width:85%"></div></div>
+        <div class="page-content" data-view="default">
+          <section class="dash-statement" aria-label="Chi phí định kỳ và hạn mức tháng">
+            <div class="dash-statement-primary">
+              <p class="dash-statement-kicker">Tổng chi phí định kỳ</p>
+              <p class="dash-statement-amount" id="monthlySpend">645.987 ₫</p>
+              <p class="dash-statement-period">Tương đương theo tháng · tiền tệ tài khoản</p>
+              <div class="dash-facts">
+                <span><strong>7</strong> subscription hoạt động</span>
+                <span><strong>2</strong> bảo hành sắp hết hạn</span>
+              </div>
+            </div>
+            <div class="dash-limit" aria-labelledby="monthlyCapTitle">
+              <p class="dash-limit-heading" id="monthlyCapTitle">Hạn mức tháng</p>
+              <p class="dash-limit-amount" id="monthlyCap">700.000 ₫</p>
+              <div class="dash-cap-track" id="dashboardCapTrack" role="img"><div class="dash-cap-fill" id="dashboardCapFill"></div></div>
+              <div class="dash-cap-foot"><span id="capUsedLabel">Đã dùng 92%</span><span id="capRemainingLabel">Còn 54.013 ₫</span></div>
+              <p class="dash-cap-note">Gồm subscription đang hoạt động và chi tiêu một lần.</p>
+            </div>
+          </section>
+
+          <section class="dash-today" aria-labelledby="dashTodayTitle">
+            <span class="dash-today-label" id="dashTodayTitle">Đến hạn hôm nay</span>
+            <div class="dash-today-record"><strong>Mizu Music</strong><span class="dash-today-type">Gói định kỳ</span><span class="dash-today-time">14:30 · giờ của dịch vụ</span></div>
+            <span class="dash-today-cost">89.000 ₫</span>
+          </section>
+
+          <div class="dash-layout">
+            <div class="dash-main-column">
+              <section class="dash-band dash-upcoming" aria-labelledby="upcomingTitle">
+                <div class="dash-section-head"><h2 id="upcomingTitle">Sắp đến hạn</h2></div>
+                <p class="dash-section-note">Ba mục tiếp theo theo ngày giờ.</p>
+                <div class="dash-renewals">
+                  <a class="dash-renewal" href="#subscriptions" data-go="subscriptions" data-search="Studio Cloud" aria-label="Tìm Studio Cloud trong danh sách subscriptions">
+                    <span class="dash-renewal-date"><span class="next-marker">Tiếp theo</span><span class="renewal-date-copy">10 thg 12<br>09:00</span></span><span><span class="dash-renewal-title">Studio Cloud</span><span class="dash-renewal-meta">Hàng tháng · 5,99 USD gốc</span><span class="dash-fx-note">Asia/Ho_Chi_Minh · 1 USD = 25.596 ₫ · cập nhật 08:00 hôm nay</span></span><span class="dash-renewal-price">153.320 ₫<small>Quy đổi / tháng</small></span>
+                  </a>
+                  <a class="dash-renewal" href="#subscriptions" data-go="subscriptions" data-search="Readly Annual" aria-label="Tìm Readly Annual trong danh sách subscriptions">
+                    <span class="dash-renewal-date"><span class="renewal-date-copy">12 thg 12<br>00:00</span></span><span><span class="dash-renewal-title">Readly Annual</span><span class="dash-renewal-meta">Hàng năm · 1.190.000 ₫</span></span><span class="dash-renewal-price">99.167 ₫<small>Quy đổi / tháng</small></span>
+                  </a>
+                  <a class="dash-renewal" href="#subscriptions" data-go="subscriptions" data-search="Lumen Storage" aria-label="Tìm Lumen Storage trong danh sách subscriptions">
+                    <span class="dash-renewal-date"><span class="renewal-date-copy">15 thg 12<br>08:00</span></span><span><span class="dash-renewal-title">Lumen Storage</span><span class="dash-renewal-meta">Hàng tháng · 59.000 ₫</span></span><span class="dash-renewal-price">59.000 ₫<small>Quy đổi / tháng</small></span>
+                  </a>
+                </div>
+              </section>
+
+              <section class="dash-band dash-trend" aria-labelledby="trendTitle">
+                <div class="dash-section-head"><h2 id="trendTitle">Xu hướng chi tiêu</h2><span class="dash-section-note">Chi phí định kỳ · 6 tháng</span></div>
+                <svg class="dash-chart" viewBox="0 0 660 240" role="img" aria-labelledby="trendTitle trendDescription">
+                  <desc id="trendDescription">Chi phí định kỳ theo sáu tháng trong dữ liệu mẫu; trục tung bắt đầu từ không và kết thúc ở 700.000 đồng.</desc>
+                  <line class="gridline" x1="55" y1="20" x2="640" y2="20"/><line class="gridline" x1="55" y1="62.5" x2="640" y2="62.5"/><line class="gridline" x1="55" y1="105" x2="640" y2="105"/><line class="gridline" x1="55" y1="147.5" x2="640" y2="147.5"/><line class="gridline" x1="55" y1="190" x2="640" y2="190"/>
+                  <text x="0" y="25">700k</text><text x="0" y="67">525k</text><text x="0" y="110">350k</text><text x="0" y="152">175k</text><text x="0" y="195">0</text>
+                  <path class="trend-area" d="M70 64 L180 58 L290 56 L400 47 L510 40 L620 33 L620 190 L70 190 Z"/>
+                  <path class="trend-line" d="M70 64 L180 58 L290 56 L400 47 L510 40 L620 33"/>
+                  <g><circle class="trend-point" cx="70" cy="64" r="4" tabindex="0" aria-label="520.000 đồng"><title>520.000 ₫</title></circle><circle class="trend-point" cx="180" cy="58" r="4" tabindex="0" aria-label="545.000 đồng"><title>545.000 ₫</title></circle><circle class="trend-point" cx="290" cy="56" r="4" tabindex="0" aria-label="552.000 đồng"><title>552.000 ₫</title></circle><circle class="trend-point" cx="400" cy="47" r="4" tabindex="0" aria-label="590.000 đồng"><title>590.000 ₫</title></circle><circle class="trend-point" cx="510" cy="40" r="4" tabindex="0" aria-label="618.000 đồng"><title>618.000 ₫</title></circle><circle class="trend-point" cx="620" cy="33" r="5" tabindex="0" aria-label="645.987 đồng"><title>645.987 ₫</title></circle></g>
+                  <text class="trend-chart-month" data-month-index="0" x="58" y="224">Thg 7</text><text class="trend-chart-month" data-month-index="1" x="168" y="224">Thg 8</text><text class="trend-chart-month" data-month-index="2" x="278" y="224">Thg 9</text><text class="trend-chart-month" data-month-index="3" x="388" y="224">Thg 10</text><text class="trend-chart-month" data-month-index="4" x="498" y="224">Thg 11</text><text class="trend-chart-month" data-month-index="5" x="608" y="224">Thg 12</text>
+                </svg>
+                <ol class="dash-trend-list" aria-label="Chi phí định kỳ theo tháng">
+                  <li><span class="trend-month" data-month-index="0">Thg 7</span><span class="trend-track"><span class="trend-bar" style="width:74%"></span></span><span class="trend-value">520.000 ₫</span></li>
+                  <li><span class="trend-month" data-month-index="1">Thg 8</span><span class="trend-track"><span class="trend-bar" style="width:78%"></span></span><span class="trend-value">545.000 ₫</span></li>
+                  <li><span class="trend-month" data-month-index="2">Thg 9</span><span class="trend-track"><span class="trend-bar" style="width:79%"></span></span><span class="trend-value">552.000 ₫</span></li>
+                  <li><span class="trend-month" data-month-index="3">Thg 10</span><span class="trend-track"><span class="trend-bar" style="width:84%"></span></span><span class="trend-value">590.000 ₫</span></li>
+                  <li><span class="trend-month" data-month-index="4">Thg 11</span><span class="trend-track"><span class="trend-bar" style="width:88%"></span></span><span class="trend-value">618.000 ₫</span></li>
+                  <li><span class="trend-month" data-month-index="5">Thg 12</span><span class="trend-track"><span class="trend-bar" style="width:92%"></span></span><span class="trend-value">645.987 ₫</span></li>
+                </ol>
+                <table class="dash-chart-table"><caption>Chi phí định kỳ mỗi tháng trong dữ liệu minh họa</caption><tbody><tr><th data-month-index="0">Tháng 7</th><td>520.000 ₫</td></tr><tr><th data-month-index="1">Tháng 8</th><td>545.000 ₫</td></tr><tr><th data-month-index="2">Tháng 9</th><td>552.000 ₫</td></tr><tr><th data-month-index="3">Tháng 10</th><td>590.000 ₫</td></tr><tr><th data-month-index="4">Tháng 11</th><td>618.000 ₫</td></tr><tr><th data-month-index="5">Tháng 12</th><td>645.987 ₫</td></tr></tbody></table>
+                <div class="dash-chart-caption"><span>Dữ liệu minh họa</span><span>Quy đổi / tháng · VND</span></div>
+              </section>
+            </div>
+
+            <div class="dash-side-column">
+              <section class="dash-band dash-categories" aria-labelledby="categoriesTitle">
+                <div class="dash-section-head"><h2 id="categoriesTitle">Phân bổ chi phí</h2></div>
+                <p class="dash-section-note">Theo nhóm · subscriptions đang hoạt động</p>
+                <div class="dash-category-bar" role="img" aria-label="Cloud và lưu trữ 33 phần trăm, giải trí và đọc 41 phần trăm, công cụ và bảo mật 26 phần trăm">
+                  <span class="dash-cat-cloud" title="Cloud & lưu trữ · 212.320 ₫"></span><span class="dash-cat-media" title="Giải trí & đọc · 267.167 ₫"></span><span class="dash-cat-tools" title="Công cụ & bảo mật · 166.500 ₫"></span>
+                </div>
+                <div class="dash-category-list">
+                  <div class="dash-category-row"><span class="dash-category-label"><i style="background:var(--cobalt)"></i>Cloud &amp; lưu trữ</span><strong>212.320 ₫</strong><small>33% chi phí định kỳ</small></div>
+                  <div class="dash-category-row"><span class="dash-category-label"><i style="background:var(--tide)"></i>Giải trí &amp; đọc</span><strong>267.167 ₫</strong><small>41% chi phí định kỳ</small></div>
+                  <div class="dash-category-row"><span class="dash-category-label"><i style="background:var(--amber)"></i>Công cụ &amp; bảo mật</span><strong>166.500 ₫</strong><small>26% chi phí định kỳ</small></div>
+                </div>
+              </section>
+
+              <section class="dash-band dash-activity-panel" aria-labelledby="activityTitle">
+                <div class="dash-section-head"><h2 id="activityTitle">Hoạt động gần đây</h2></div>
+                <div class="dash-activity">
+                  <div class="dash-activity-row"><span class="dash-activity-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 9a7 7 0 0 1 12-2l2 2M4 13l2 2a7 7 0 0 0 12-2"/></svg></span><span class="dash-activity-copy"><strong>Mizu Music · Đã cập nhật nhắc nhở</strong><span>Thay đổi được ghi vào lịch sử</span></span><time class="dash-activity-time">7 thg 12</time></div>
+                  <div class="dash-activity-row"><span class="dash-activity-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 8v4l3 2M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/></svg></span><span class="dash-activity-copy"><strong>Studio Cloud · Đã cập nhật nhắc nhở</strong><span>Thay đổi đã được ghi vào lịch sử</span></span><time class="dash-activity-time">5 thg 12</time></div>
+                  <div class="dash-activity-row"><span class="dash-activity-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M7 4h10M6 7v13h12V7M10 11v5m4-5v5"/></svg></span><span class="dash-activity-copy"><strong>Paper North · Đã tạm dừng</strong><span>Trạng thái subscription được cập nhật</span></span><time class="dash-activity-time">2 thg 12</time></div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" id="subscriptions" data-page="subscriptions" data-state="default" aria-labelledby="subscriptionsTitle">
+        <div class="page-header subscriptions-page-header">
+          <div><h1 id="subscriptionsTitle">Gói định kỳ</h1><p class="subhead">Tìm nhanh khoản phí tiếp theo và thời điểm cần xử lý.</p></div>
+          <button class="button button-primary" data-go="form"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Thêm</button>
+        </div>
+        <div class="state-card" data-view="empty"><div class="state-card-inner"><div class="state-symbol" aria-hidden="true">＋</div><h2>Chưa có gói định kỳ</h2><p>Thêm dịch vụ đầu tiên để bắt đầu theo dõi ngày gia hạn.</p><button class="button button-primary" data-go="form">Thêm</button></div></div>
+        <div class="state-card" data-view="error"><div class="state-card-inner"><div class="state-symbol" aria-hidden="true">!</div><h2>Không tải được danh sách</h2><p>Subscription của bạn vẫn được giữ nguyên. Hãy thử lại.</p><button class="button button-secondary" data-retry="subscriptions">Thử lại</button></div></div>
+        <div class="state-card" data-view="success"><div class="state-card-inner"><div class="state-symbol" aria-hidden="true">✓</div><h2>Đã cập nhật danh sách</h2><p>Thay đổi đã được lưu.</p><button class="button button-quiet" data-state-reset>Xem subscriptions</button></div></div>
+        <div class="state-card" data-view="disabled"><div class="state-card-inner"><div class="state-symbol" aria-hidden="true">…</div><h2>Đang áp dụng bộ lọc</h2><p>Các thao tác tạm khóa trong lúc danh sách cập nhật.</p></div></div>
+        <div class="skeleton" data-view="loading" aria-label="Đang tải subscriptions"><div class="skeleton-line" style="width:40%"></div><div class="skeleton-block"></div><div class="skeleton-line" style="width:90%"></div><div class="skeleton-line" style="width:80%"></div></div>
+        <div class="page-content" data-view="default">
+          <div class="toolbar">
+            <div class="search-box"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.2 4.2"/></svg><label class="sr-only" for="subscriptionSearch">Tìm theo tên</label><input id="subscriptionSearch" class="search-input" type="search" placeholder="Tìm theo tên dịch vụ" autocomplete="off"></div>
+            <button id="filterToggle" class="button button-secondary" aria-expanded="false" aria-controls="filterPanel"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10m-7 6h4"/></svg>Bộ lọc</button>
+            <button class="button button-quiet" data-reset-filters>Xóa lọc</button>
+            <span class="deleted-link" aria-disabled="true" title="Trang này chưa có trong prototype">Đã xóa <small class="nav-scope">Chưa dựng</small></span>
+          </div>
+          <form id="filterPanel" class="filter-panel" aria-label="Bộ lọc subscriptions">
+            <p id="filterError" class="inline-message error" hidden role="alert" style="grid-column:1 / -1;margin:0">Khoảng lọc chưa hợp lệ. Kiểm tra giá trị “từ” và “đến”.</p>
+            <div class="price-filter">
+              <span class="filter-panel-label">Giá (₫)</span>
+              <div class="price-range-values"><span>Từ <output id="minAmountOutput" for="minAmount">0 ₫</output></span><span>Đến <output id="maxAmountOutput" for="maxAmount">0 ₫</output></span></div>
+              <div class="double-range">
+                <div class="double-range-track" aria-hidden="true"><span id="priceRangeFill"></span></div>
+                <input id="minAmount" class="range-slider" type="range" min="0" max="450000" step="1" value="0" aria-label="Giá tối thiểu">
+                <input id="maxAmount" class="range-slider" type="range" min="0" max="450000" step="1" value="450000" aria-label="Giá tối đa">
+              </div>
+            </div>
+            <div><label for="dueFrom">Ngày đến hạn từ</label><input id="dueFrom" class="date-field" type="date"></div>
+            <div><label for="dueTo">Ngày đến hạn đến</label><input id="dueTo" class="date-field" type="date"></div>
+            <div><label for="startFrom">Ngày bắt đầu từ</label><input id="startFrom" class="date-field" type="date"></div>
+            <div><label for="startTo">Ngày bắt đầu đến</label><input id="startTo" class="date-field" type="date"></div>
+            <div class="filter-actions"><button class="button button-primary" type="submit">Áp dụng bộ lọc</button><button class="button button-quiet" type="button" data-reset-filters>Xóa điều kiện</button></div>
+          </form>
+          <div id="listMessage" class="inline-message" hidden role="status"></div>
+          <div class="result-meta"><span id="resultCount" role="status" aria-live="polite" aria-atomic="true">8 gói định kỳ</span><span>Tiền quy đổi · VND</span></div>
+          <div class="table-wrap">
+            <table class="subscription-table">
+              <thead><tr><th scope="col">Tên</th><th scope="col">Ngày đến hạn</th><th scope="col">Chu kỳ</th><th scope="col">Trạng thái</th><th scope="col">Chi phí / tháng</th><th scope="col"><span class="sr-only">Thao tác</span></th></tr></thead>
+              <tbody id="subscriptionRows">
+                <tr data-name="studio cloud" data-amount="153320" data-original-amount="5.99" data-currency="USD" data-cycle="MONTHLY" data-due-time="09:00" data-status="ACTIVE" data-category="lưu trữ" data-due="2026-12-10" data-start="2025-06-10" data-edit="Studio Cloud"><td><div class="service-cell"><span class="service-mark">SC</span><span><span class="service-name">Studio Cloud</span><span class="service-provider">5,99 USD · lưu trữ</span></span></div></td><td><span class="due-cell-content"><span class="due-day">10</span><span class="due-date-copy"><span>Thg 12</span><span>09:00</span></span></span></td><td>Hàng tháng</td><td><span class="status status-active">Đang hoạt động</span></td><td class="money">153.320 ₫</td><td><button class="sub-row-action" data-edit="Studio Cloud" aria-label="Sửa Studio Cloud">Sửa</button></td></tr>
+                <tr data-name="mizu music" data-amount="89000" data-original-amount="89000" data-currency="VND" data-cycle="MONTHLY" data-due-time="14:30" data-status="ACTIVE" data-category="giải trí" data-due="2026-12-09" data-start="2024-10-09" data-edit="Mizu Music"><td><div class="service-cell"><span class="service-mark">MM</span><span><span class="service-name">Mizu Music</span><span class="service-provider">89.000 ₫ · giải trí</span></span></div></td><td><span class="due-cell-content"><span class="due-day">09</span><span class="due-date-copy"><span>Thg 12</span><span>14:30</span></span></span></td><td>Hàng tháng</td><td><span class="status status-active">Đang hoạt động</span></td><td class="money">89.000 ₫</td><td><button class="sub-row-action" data-edit="Mizu Music" aria-label="Sửa Mizu Music">Sửa</button></td></tr>
+                <tr data-name="lumen storage" data-amount="59000" data-original-amount="59000" data-currency="VND" data-cycle="MONTHLY" data-due-time="08:00" data-status="ACTIVE" data-category="lưu trữ" data-due="2026-12-15" data-start="2025-03-15" data-edit="Lumen Storage"><td><div class="service-cell"><span class="service-mark">LS</span><span><span class="service-name">Lumen Storage</span><span class="service-provider">59.000 ₫ · lưu trữ</span></span></div></td><td><span class="due-cell-content"><span class="due-day">15</span><span class="due-date-copy"><span>Thg 12</span><span>08:00</span></span></span></td><td>Hàng tháng</td><td><span class="status status-active">Đang hoạt động</span></td><td class="money">59.000 ₫</td><td><button class="sub-row-action" data-edit="Lumen Storage" aria-label="Sửa Lumen Storage">Sửa</button></td></tr>
+                <tr data-name="readly annual" data-amount="99167" data-original-amount="1190000" data-currency="VND" data-cycle="YEARLY" data-due-time="00:00" data-status="ACTIVE" data-category="đọc sách" data-due="2026-12-12" data-start="2023-12-12" data-edit="Readly Annual"><td><div class="service-cell"><span class="service-mark">RA</span><span><span class="service-name">Readly Annual</span><span class="service-provider">1.190.000 ₫ · đọc sách</span></span></div></td><td><span class="due-cell-content"><span class="due-day">12</span><span class="due-date-copy"><span>Thg 12</span><span>00:00</span></span></span></td><td>Hàng năm</td><td><span class="status status-active">Đang hoạt động</span></td><td class="money">99.167 ₫</td><td><button class="sub-row-action" data-edit="Readly Annual" aria-label="Sửa Readly Annual">Sửa</button></td></tr>
+                <tr data-name="north star vpn" data-amount="129000" data-original-amount="129000" data-currency="VND" data-cycle="MONTHLY" data-due-time="10:00" data-status="ACTIVE" data-category="bảo mật" data-due="2026-12-18" data-start="2025-12-18" data-edit="North Star VPN"><td><div class="service-cell"><span class="service-mark">NV</span><span><span class="service-name">North Star VPN</span><span class="service-provider">129.000 ₫ · bảo mật</span></span></div></td><td><span class="due-cell-content"><span class="due-day">18</span><span class="due-date-copy"><span>Thg 12</span><span>10:00</span></span></span></td><td>Hàng tháng</td><td><span class="status status-active">Đang hoạt động</span></td><td class="money">129.000 ₫</td><td><button class="sub-row-action" data-edit="North Star VPN" aria-label="Sửa North Star VPN">Sửa</button></td></tr>
+                <tr data-name="paper north" data-amount="79000" data-original-amount="79000" data-currency="VND" data-cycle="MONTHLY" data-due-time="09:00" data-status="PAUSED" data-category="công cụ" data-due="2026-12-20" data-start="2024-05-20" data-edit="Paper North"><td><div class="service-cell"><span class="service-mark">PN</span><span><span class="service-name">Paper North</span><span class="service-provider">79.000 ₫ · công cụ</span></span></div></td><td><span class="due-cell-content"><span class="due-day">20</span><span class="due-date-copy"><span>Thg 12</span><span>09:00</span></span></span></td><td>Hàng tháng</td><td><span class="status status-paused">Tạm dừng</span></td><td class="money">—</td><td><button class="sub-row-action" data-edit="Paper North" aria-label="Sửa Paper North">Sửa</button></td></tr>
+                <tr data-name="field notes" data-amount="79000" data-original-amount="79000" data-currency="VND" data-cycle="MONTHLY" data-due-time="00:00" data-status="ACTIVE" data-category="đọc sách" data-due="2026-12-22" data-start="2025-02-22" data-edit="Field Notes"><td><div class="service-cell"><span class="service-mark">FN</span><span><span class="service-name">Field Notes</span><span class="service-provider">79.000 ₫ · đọc sách</span></span></div></td><td><span class="due-cell-content"><span class="due-day">22</span><span class="due-date-copy"><span>Thg 12</span><span>00:00</span></span></span></td><td>Hàng tháng</td><td><span class="status status-active">Đang hoạt động</span></td><td class="money">79.000 ₫</td><td><button class="sub-row-action" data-edit="Field Notes" aria-label="Sửa Field Notes">Sửa</button></td></tr>
+                <tr data-name="motion kit" data-amount="37500" data-original-amount="450000" data-currency="VND" data-cycle="YEARLY" data-due-time="11:00" data-status="ACTIVE" data-category="thiết kế" data-due="2026-12-30" data-start="2024-12-30" data-edit="Motion Kit"><td><div class="service-cell"><span class="service-mark">MK</span><span><span class="service-name">Motion Kit</span><span class="service-provider">450.000 ₫ · thiết kế</span></span></div></td><td><span class="due-cell-content"><span class="due-day">30</span><span class="due-date-copy"><span>Thg 12</span><span>11:00</span></span></span></span></td><td>Hàng năm</td><td><span class="status status-active">Đang hoạt động</span></td><td class="money">37.500 ₫</td><td><button class="sub-row-action" data-edit="Motion Kit" aria-label="Sửa Motion Kit">Sửa</button></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div id="mobileRecords" class="mobile-records" aria-label="Subscriptions"></div>
+        </div>
+      </section>
+
+      <section class="page" id="form" data-page="form" data-state="default" aria-labelledby="formTitle">
+        <div class="page-header form-page-header">
+          <div><a class="back-link" href="#subscriptions" data-go="subscriptions">‹ Quay lại danh sách</a><h1 id="formTitle">Thêm</h1><p class="subhead">Lưu ngày đến hạn, chi phí và cách nhắc.</p></div>
+        </div>
+        <div class="state-card" data-view="empty"><div class="state-card-inner"><div class="state-symbol" aria-hidden="true">＋</div><h2>Thông tin subscription</h2><p>Bắt đầu bằng cách nhập thông tin dịch vụ, chi phí và ngày cần theo dõi.</p><button class="button button-secondary" data-state-reset>Tiếp tục nhập</button></div></div>
+        <div class="state-card" data-view="error"><div class="state-card-inner"><div class="state-symbol" aria-hidden="true">!</div><h2>Chưa lưu được subscription</h2><p>Kiểm tra các trường được đánh dấu rồi thử lưu lại. Thông tin đã nhập được giữ nguyên.</p><button class="button button-secondary" data-state-reset>Quay lại biểu mẫu</button></div></div>
+        <div class="state-card" data-view="success"><div class="state-card-inner"><div class="state-symbol" aria-hidden="true">✓</div><h2>Đã cập nhật</h2><p>Chi phí tháng sau khi lưu: <strong id="successMonthlySpend">645.987 ₫</strong>. Prototype không lưu dữ liệu lâu dài.</p><button class="button button-primary" data-go="subscriptions">Về danh sách</button></div></div>
+        <div class="state-card" data-view="disabled"><div class="state-card-inner"><div class="state-symbol" aria-hidden="true">…</div><h2>Đang lưu thay đổi</h2><p>Không thể chỉnh sửa biểu mẫu trong khi yêu cầu đang được xử lý.</p></div></div>
+        <div class="skeleton" data-view="loading" aria-label="Đang tải biểu mẫu"><div class="skeleton-block"></div><div class="skeleton-line" style="width:70%"></div><div class="skeleton-block"></div></div>
+        <div class="page-content" data-view="default">
+          <p class="disabled-note">Đang chờ xử lý. Các trường và nút lưu tạm khóa.</p>
+          <form id="subscriptionForm" novalidate>
+            <div id="budgetWarning" class="inline-message warning" hidden role="alert"></div>
+            <div id="formError" class="inline-message error" hidden role="alert">Vui lòng sửa các trường được đánh dấu trước khi lưu.</div>
+            <div class="form-layout">
+              <section class="form-section" aria-labelledby="identityHeading">
+                <h2 id="identityHeading">Thông tin dịch vụ</h2>
+                <div class="field-grid">
+                  <div class="form-field"><label for="serviceName">Tên dịch vụ <span aria-hidden="true">*</span></label><input class="field" id="serviceName" name="name" autocomplete="off" maxlength="50" placeholder="Ví dụ: Studio Cloud" aria-describedby="serviceNameHint serviceNameError" required><p class="field-hint" id="serviceNameHint">Tên hiển thị để bạn dễ nhận ra.</p><p class="error-text" id="serviceNameError" hidden></p></div>
+                  <div class="form-field"><label for="provider">Nhà cung cấp</label><input class="field" id="provider" name="provider" autocomplete="off" maxlength="50" placeholder="Tên công ty hoặc dịch vụ"></div>
+                  <div class="form-field"><label for="category">Danh mục</label><input class="field" id="category" name="category" autocomplete="off" maxlength="50" placeholder="Nhập danh mục"></div>
+                  <div class="form-field"><label for="cycle">Chu kỳ thanh toán <span aria-hidden="true">*</span></label><select class="select-field" id="cycle" name="cycle"><option value="MONTHLY">Hàng tháng</option><option value="YEARLY">Hàng năm</option></select></div>
+                </div>
+              </section>
+              <section class="form-section" aria-labelledby="costHeading">
+                <h2 id="costHeading">Chi phí và ngày thanh toán</h2>
+                <div class="cost-info-layout">
+                  <div class="form-field"><label for="amount">Chi phí mỗi chu kỳ <span aria-hidden="true">*</span></label><div class="currency-row"><input class="field" id="amount" name="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-describedby="amountHint amountError" required><select class="select-field" id="currency" name="currency" aria-label="Đơn vị tiền tệ"><option value="USD" selected>USD</option><option value="VND">VND</option></select></div><p class="field-hint" id="amountHint">Giá gốc theo hóa đơn của dịch vụ.</p><p class="error-text" id="amountError" hidden></p></div>
+                  <aside class="form-aside" aria-label="Thông tin quy đổi và hạn mức">
+                    <section class="aside-card">
+                      <h2>Quy đổi tham khảo</h2>
+                      <div class="conversion">
+                        <div class="conversion-lead"><span id="conversionDescription">Nhập giá để xem quy đổi</span><strong id="conversionAmount">—</strong></div>
+                        <div class="conversion-line"><span>Tỷ giá</span><strong id="exchangeRate">—</strong></div>
+                        <div class="conversion-line"><span>Cập nhật</span><strong id="exchangeUpdated">—</strong></div>
+                      </div>
+                      <p class="aside-note">Nguồn tỷ giá: exchange-api. Giá trị trong ví dụ minh họa cách quy đổi.</p>
+                    </section>
+                    <section class="aside-card">
+                      <h2>Hạn mức tháng</h2>
+                      <div class="conversion-line"><span>Hiện tại</span><strong id="currentMonthlySpend">645.987 ₫</strong></div>
+                      <div class="conversion-line cap-next"><span>Sau khi lưu</span><strong id="projectedMonthlySpend">645.987 ₫</strong></div>
+                      <div class="cap-meter" id="projectedCapMeter" role="img" aria-label="Dự kiến sử dụng hạn mức tháng"><span></span></div>
+                      <div class="conversion-line"><span>Hạn mức</span><strong id="formMonthlyCap">700.000 ₫</strong></div>
+                      <p class="aside-note" id="capPreviewNote">Cảnh báo xuất hiện khi chi phí đạt hoặc vượt hạn mức.</p>
+                    </section>
+                  </aside>
+                </div>
+                <div class="field-grid">
+                  <div class="form-field"><label for="dueDate">Ngày đến hạn tiếp theo <span aria-hidden="true">*</span></label><input class="date-field" id="dueDate" name="dueDate" type="date" value="2026-12-10" aria-describedby="dueDateError" required><p class="error-text" id="dueDateError" hidden></p></div>
+                  <div class="form-field"><label for="dueTime">Giờ đến hạn</label><input class="field" id="dueTime" name="dueTime" type="time"><p class="field-hint">Để trống sẽ dùng 00:00.</p></div>
+                  <div class="form-field"><label for="startDate">Ngày bắt đầu <span aria-hidden="true">*</span></label><input class="date-field" id="startDate" name="startDate" type="date" value="2025-06-10" aria-describedby="startDateError" required><p class="error-text" id="startDateError" hidden></p></div>
+                  <div class="form-field"><label for="timezone">Múi giờ subscription</label><input class="field" id="timezone" name="timezone" autocomplete="off" value="Asia/Ho_Chi_Minh"><p class="field-hint">Dùng múi giờ tài khoản nếu không chọn riêng.</p></div>
+                </div>
+              </section>
+              <section class="form-section" aria-labelledby="reminderHeading">
+                <h2 id="reminderHeading">Nhắc trước ngày đến hạn</h2>
+                <div class="field-grid">
+                  <div class="form-field"><label for="reminderDays">Số ngày nhắc trước</label><input class="field" id="reminderDays" name="reminderDays" type="number" min="0" max="90" value="7"><p class="field-hint">Từ 0 đến 90 ngày. Mặc định 7 ngày.</p></div>
+                  <div class="form-field"><label for="status">Trạng thái</label><select class="select-field" id="status" name="status"><option value="ACTIVE">Đang hoạt động</option><option value="PAUSED">Tạm dừng</option><option value="CANCELLED">Đã hủy</option></select></div>
+                  <div class="form-field full"><label for="notes">Ghi chú</label><textarea class="text-area" id="notes" name="notes" autocomplete="off" maxlength="500" placeholder="Thông tin bạn muốn lưu lại"></textarea></div>
+                </div>
+              </section>
+              <div class="form-actions"><button class="button button-secondary" type="button" data-go="subscriptions">Hủy</button><button class="button button-primary" type="submit">Lưu</button></div>
+            </div>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <nav class="bottom-nav" aria-label="Điều hướng chính trên điện thoại">
+    <a href="#dashboard" data-go="dashboard" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3.5 10 8.5-7 8.5 7v10a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/></svg><span>Tổng quan</span></a>
+    <a href="#subscriptions" data-go="subscriptions"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><span>Định kỳ</span></a>
+    <span class="bottom-nav-item" aria-disabled="true" aria-label="Bảo hành, chưa dựng trong prototype"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5-3.5 8.3-8 10-4.5-1.7-8-5-8-10V6z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg><span>Bảo hành<small class="bottom-nav-scope">Chưa dựng</small></span></span>
+    <span class="bottom-nav-item" aria-disabled="true" aria-label="Sắp đến hạn, chưa dựng trong prototype"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Sắp đến hạn<small class="bottom-nav-scope">Chưa dựng</small></span></span>
+  </nav>
+
+  <div class="modal-backdrop" id="budgetModal" role="presentation">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="budgetTitle" aria-describedby="budgetDescription">
+      <h2 id="budgetTitle">Chi phí chạm hạn mức</h2>
+      <p id="budgetDescription"></p>
+      <div class="modal-actions"><button class="button button-secondary" id="reviewForm">Xem lại</button><button class="button button-primary" id="continueSave">Tiếp tục lưu</button></div>
+    </section>
+  </div>
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script>
+    (() => {
+      const pages = [...document.querySelectorAll('.page')];
+      const stateSelect = document.getElementById('statePreview');
+      const links = [...document.querySelectorAll('[data-go]')];
+      const validPages = ['dashboard', 'subscriptions', 'form'];
+      const accountTimezone = 'Asia/Ho_Chi_Minh';
+      const monthlyCap = 700000;
+      const usdVndRate = 25596;
+      const currencyFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
+      const trendValues = [520000, 545000, 552000, 590000, 618000, 645987];
+      let lastFocus = null;
+      let editingRow = null;
+      let lastBudgetResult = null;
+
+      function todayInAccountZone() {
+        const parts = Object.fromEntries(new Intl.DateTimeFormat('en', {
+          timeZone: accountTimezone, year: 'numeric', month: '2-digit', day: '2-digit'
+        }).formatToParts(new Date()).map(part => [part.type, part.value]));
+        return `${parts.year}-${parts.month}-${parts.day}`;
+      }
+      function addDays(date, days) {
+        const value = new Date(`${date}T12:00:00Z`);
+        value.setUTCDate(value.getUTCDate() + days);
+        return value.toISOString().slice(0, 10);
+      }
+      function formatDayMonth(date) {
+        const parts = Object.fromEntries(new Intl.DateTimeFormat('en', {
+          timeZone: 'UTC', day: '2-digit', month: '2-digit'
+        }).formatToParts(new Date(`${date}T12:00:00Z`)).map(part => [part.type, part.value]));
+        return `${parts.day} thg ${Number(parts.month)}`;
+      }
+      function formatVnd(value) { return `${currencyFormat.format(value)} ₫`; }
+      function monthlyEquivalent(amount, currency, cycle) {
+        const converted = Math.round(amount * (currency === 'USD' ? usdVndRate : 1));
+        return Math.round(converted / (cycle === 'YEARLY' ? 12 : 1));
+      }
+      function calculateCapProjection(current, existing, monthlyAmount, status) {
+        const projected = current - existing + (status === 'ACTIVE' ? monthlyAmount : 0);
+        return { projected, difference: projected - monthlyCap, threshold: status === 'ACTIVE' && projected >= monthlyCap };
+      }
+
+      function showPage(name) {
+        const pageName = validPages.includes(name) ? name : 'dashboard';
+        pages.forEach(page => page.classList.toggle('is-active', page.dataset.page === pageName));
+        document.querySelectorAll('.nav-link, .bottom-nav a').forEach(link => {
+          const active = (pageName === 'form' ? 'subscriptions' : pageName) === link.dataset.go;
+          if (active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+        });
+        applyState(stateSelect.value, pageName);
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+
+      function applyState(state, pageName = document.querySelector('.page.is-active').dataset.page) {
+        const page = document.querySelector(`[data-page="${pageName}"]`);
+        page.dataset.state = state;
+        page.querySelectorAll('[data-view]').forEach(view => {
+          const isActive = view.dataset.view === state;
+          if (view.classList.contains('state-card')) view.classList.toggle('is-visible', isActive);
+          else view.classList.toggle('is-visible', isActive);
+        });
+        page.querySelectorAll('button, input, select, textarea').forEach(control => {
+          if (control.closest('.state-card') || control.id === 'statePreview') return;
+          if (state === 'disabled') control.disabled = true;
+          else if (control.dataset.prototypeDisabled !== 'true') control.disabled = false;
+        });
+        if (pageName === 'form' && state === 'disabled') {
+          page.querySelectorAll('button, input, select, textarea').forEach(control => { if (!control.closest('.state-card')) control.disabled = true; });
+        }
+      }
+
+      links.forEach(link => link.addEventListener('click', event => {
+        event.preventDefault();
+        if (link.dataset.edit) {
+          editSubscription(link.dataset.edit);
+        } else if (link.dataset.go === 'form') {
+          document.getElementById('subscriptionForm').reset();
+          document.getElementById('serviceName').value = '';
+          document.getElementById('formTitle').textContent = 'Thêm';
+          editingRow = null;
+          resetFormFeedback();
+          setAddDefaults();
+          stateSelect.value = 'default';
+          showPage('form');
+          updateBudgetPreview();
+        } else {
+          showPage(link.dataset.go);
+          if (link.dataset.search) {
+            document.getElementById('subscriptionSearch').value = link.dataset.search;
+            filterRows();
+          }
+        }
+      }));
+      document.querySelectorAll('.subscription-table button[data-edit]').forEach(button => button.addEventListener('click', event => {
+        event.stopPropagation();
+        editSubscription(button.dataset.edit);
+      }));
+      stateSelect.addEventListener('change', () => applyState(stateSelect.value));
+      document.querySelectorAll('[data-state-reset]').forEach(button => button.addEventListener('click', () => {
+        stateSelect.value = 'default'; applyState('default');
+      }));
+      document.querySelectorAll('[data-retry]').forEach(button => button.addEventListener('click', () => {
+        stateSelect.value = 'loading'; applyState('loading');
+        setTimeout(() => { stateSelect.value = 'default'; applyState('default'); }, 700);
+      }));
+
+      const filterToggle = document.getElementById('filterToggle');
+      const filterPanel = document.getElementById('filterPanel');
+      filterToggle.addEventListener('click', () => {
+        const open = filterPanel.classList.toggle('is-open');
+        filterToggle.setAttribute('aria-expanded', String(open));
+        if (open) document.getElementById('minAmount').focus();
+      });
+      const rows = [...document.querySelectorAll('#subscriptionRows tr')];
+      const dueOffsets = { 'Studio Cloud': 1, 'Mizu Music': 0, 'Lumen Storage': 6, 'Readly Annual': 3, 'North Star VPN': 9, 'Paper North': 11, 'Field Notes': 13, 'Motion Kit': 21 };
+      function setDateAndTime(target, date, time) {
+        target.replaceChildren(document.createTextNode(formatDayMonth(date)), document.createElement('br'), document.createTextNode(time));
+      }
+      function setAddDefaults() {
+        const today = todayInAccountZone();
+        document.getElementById('dueDate').value = addDays(today, 1);
+        document.getElementById('startDate').value = today;
+      }
+      function updateRecordDates() {
+        const today = todayInAccountZone();
+        const header = document.getElementById('dashboardDate');
+        header.dateTime = today;
+        header.textContent = new Intl.DateTimeFormat('vi-VN', {
+          timeZone: accountTimezone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+        }).format(new Date());
+        rows.forEach(row => {
+          row.dataset.due = addDays(today, dueOffsets[row.dataset.edit] || 0);
+          row.querySelector('.due-day').textContent = row.dataset.due.slice(8, 10);
+          row.querySelector('.due-date-copy span:first-child').textContent = formatDayMonth(row.dataset.due).replace(/^0/, '');
+        });
+        document.querySelectorAll('.dash-renewal').forEach(item => {
+          const row = rows.find(record => record.dataset.edit === item.dataset.search);
+          if (row) setDateAndTime(item.querySelector('.renewal-date-copy'), row.dataset.due, row.dataset.dueTime);
+        });
+        const todayRow = rows.find(row => row.dataset.edit === 'Mizu Music');
+        const todayCost = document.querySelector('.dash-today-cost');
+        if (todayRow && todayCost) todayCost.textContent = formatVnd(Number(todayRow.dataset.amount));
+        document.querySelectorAll('.dash-activity-time').forEach((time, index) => {
+          time.textContent = formatDayMonth(addDays(today, -(index * 2 + 1)));
+        });
+        const trendBase = new Date(`${today.slice(0, 7)}-01T12:00:00Z`);
+        document.querySelectorAll('[data-month-index]').forEach(label => {
+          const index = Number(label.dataset.monthIndex);
+          const month = new Date(trendBase);
+          month.setUTCMonth(month.getUTCMonth() - (5 - index));
+          const number = Number(new Intl.DateTimeFormat('en', { timeZone: 'UTC', month: '2-digit' }).format(month));
+          label.textContent = `${label.tagName === 'TH' ? 'Tháng ' : 'Thg '}${number}`;
+        });
+        document.querySelectorAll('.trend-value').forEach((value, index) => { value.textContent = formatVnd(trendValues[index]); });
+        document.querySelectorAll('.dash-chart-table td').forEach((value, index) => { value.textContent = formatVnd(trendValues[index]); });
+        document.querySelectorAll('.trend-point').forEach((point, index) => {
+          const month = document.querySelector(`.trend-chart-month[data-month-index="${index}"]`).textContent;
+          point.setAttribute('aria-label', `${month}: ${formatVnd(trendValues[index])}`);
+          point.querySelector('title').textContent = `${month} · ${formatVnd(trendValues[index])}`;
+        });
+        document.getElementById('exchangeUpdated').textContent = `08:00 · ${formatDayMonth(today)}`;
+        setAddDefaults();
+      }
+      function activeMonthlySpend() {
+        return rows.reduce((sum, row) => sum + (row.dataset.status === 'ACTIVE' ? Number(row.dataset.amount) : 0), 0);
+      }
+      function updateDashboardTotals() {
+        const total = activeMonthlySpend();
+        const remaining = monthlyCap - total;
+        const percent = total / monthlyCap * 100;
+        document.getElementById('monthlySpend').textContent = formatVnd(total);
+        document.getElementById('monthlyCap').textContent = formatVnd(monthlyCap);
+        document.getElementById('dashboardCapFill').style.width = `${Math.min(100, Math.max(0, percent))}%`;
+        document.getElementById('dashboardCapTrack').setAttribute('aria-label', `Đã dùng ${formatVnd(total)} trên hạn mức ${formatVnd(monthlyCap)}`);
+        document.getElementById('capUsedLabel').textContent = `Đã dùng ${Math.round(percent)}%`;
+        document.getElementById('capRemainingLabel').textContent = remaining >= 0 ? `Còn ${formatVnd(remaining)}` : `Vượt ${formatVnd(Math.abs(remaining))}`;
+      }
+      function updateBudgetPreview() {
+        const amount = document.getElementById('amount');
+        const currency = document.getElementById('currency').value;
+        const cycle = document.getElementById('cycle').value;
+        const status = document.getElementById('status').value;
+        const parsedAmount = Number(amount.value);
+        const hasAmount = amount.value.trim() !== '' && Number.isFinite(parsedAmount) && parsedAmount > 0;
+        const monthlyAmount = hasAmount ? monthlyEquivalent(parsedAmount, currency, cycle) : 0;
+        const current = activeMonthlySpend();
+        const existing = editingRow?.dataset.status === 'ACTIVE' ? Number(editingRow.dataset.amount) : 0;
+        const projection = calculateCapProjection(current, existing, hasAmount ? monthlyAmount : 0, status);
+        const { projected, difference, threshold } = projection;
+        document.getElementById('conversionDescription').textContent = hasAmount
+          ? `Quy đổi / tháng từ ${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(parsedAmount)} ${currency} / ${cycle === 'YEARLY' ? 'năm' : 'tháng'}`
+          : 'Nhập giá để xem quy đổi';
+        document.getElementById('conversionAmount').textContent = hasAmount ? formatVnd(monthlyAmount) : '—';
+        document.getElementById('exchangeRate').textContent = currency === 'USD' ? `1 USD = ${formatVnd(usdVndRate)}` : 'Không cần quy đổi (VND)';
+        document.getElementById('currentMonthlySpend').textContent = formatVnd(current);
+        document.getElementById('projectedMonthlySpend').textContent = formatVnd(projected);
+        document.getElementById('formMonthlyCap').textContent = formatVnd(monthlyCap);
+        const meter = document.getElementById('projectedCapMeter');
+        meter.classList.toggle('over', threshold);
+        meter.querySelector('span').style.width = `${Math.min(100, Math.max(0, projected / monthlyCap * 100))}%`;
+        meter.setAttribute('aria-label', `Sau khi lưu: ${formatVnd(projected)} trên hạn mức ${formatVnd(monthlyCap)}`);
+        const note = document.getElementById('capPreviewNote');
+        if (!hasAmount) note.textContent = 'Nhập giá để xem mức sử dụng hạn mức.';
+        else if (status !== 'ACTIVE') note.textContent = 'Gói tạm dừng hoặc đã hủy không được tính vào chi phí đang hoạt động.';
+        else if (difference > 0) note.textContent = `Dự kiến vượt ${formatVnd(difference)}. Bạn vẫn có thể lưu.`;
+        else if (difference === 0) note.textContent = 'Khoản này đưa chi phí chạm đúng hạn mức.';
+        else note.textContent = `Sau khi lưu còn ${formatVnd(Math.abs(difference))} trong hạn mức.`;
+        lastBudgetResult = { current, projected, difference, threshold, hasAmount, status };
+        return lastBudgetResult;
+      }
+      updateRecordDates();
+      updateDashboardTotals();
+      updateBudgetPreview();
+      const mobileRecords = document.getElementById('mobileRecords');
+      const tableWrap = document.querySelector('.table-wrap');
+      const listMessage = document.getElementById('listMessage');
+      function resetFormFeedback() {
+        const form = document.getElementById('subscriptionForm');
+        document.getElementById('formError').hidden = true;
+        document.getElementById('budgetWarning').hidden = true;
+        form.querySelectorAll('[aria-invalid]').forEach(field => field.removeAttribute('aria-invalid'));
+        form.querySelectorAll('.has-error').forEach(field => field.classList.remove('has-error'));
+        form.querySelectorAll('.error-text').forEach(message => { message.textContent = ''; message.hidden = true; });
+      }
+      function editSubscription(name) {
+        const row = rows.find(item => item.dataset.edit === name);
+        if (!row) return;
+        editingRow = row;
+        document.getElementById('subscriptionForm').reset();
+        resetFormFeedback();
+        document.getElementById('serviceName').value = row.dataset.edit;
+        document.getElementById('category').value = row.dataset.category;
+        document.getElementById('amount').value = row.dataset.originalAmount;
+        document.getElementById('currency').value = row.dataset.currency;
+        document.getElementById('cycle').value = row.dataset.cycle;
+        document.getElementById('dueDate').value = row.dataset.due;
+        document.getElementById('dueTime').value = row.dataset.dueTime;
+        document.getElementById('startDate').value = row.dataset.start;
+        document.getElementById('status').value = row.dataset.status;
+        document.getElementById('formTitle').textContent = 'Sửa';
+        stateSelect.value = 'default';
+        showPage('form');
+        updateBudgetPreview();
+      }
+      function invalidRange(fromId, toId) {
+        const from = document.getElementById(fromId).value;
+        const to = document.getElementById(toId).value;
+        return Boolean(from && to && from > to);
+      }
+      const minAmountSlider = document.getElementById('minAmount');
+      const maxAmountSlider = document.getElementById('maxAmount');
+      const rangeMax = Math.max(1, ...rows.map(row => Number(row.dataset.amount)));
+      const priceFormat = new Intl.NumberFormat('vi-VN');
+      minAmountSlider.max = rangeMax;
+      minAmountSlider.value = 0;
+      minAmountSlider.defaultValue = 0;
+      maxAmountSlider.max = rangeMax;
+      maxAmountSlider.value = rangeMax;
+      maxAmountSlider.defaultValue = rangeMax;
+      function updatePriceRange(changed) {
+        let min = Number(minAmountSlider.value);
+        let max = Number(maxAmountSlider.value);
+        if (min > max) {
+          if (changed === 'min') minAmountSlider.value = String(min = max);
+          else maxAmountSlider.value = String(max = min);
+        }
+        const scale = Math.max(1, Number(minAmountSlider.max));
+        const start = min / scale * 100;
+        const end = max / scale * 100;
+        const fill = document.getElementById('priceRangeFill');
+        fill.style.left = `${start}%`;
+        fill.style.width = `${end - start}%`;
+        document.getElementById('minAmountOutput').textContent = `${priceFormat.format(min)} ₫`;
+        document.getElementById('maxAmountOutput').textContent = `${priceFormat.format(max)} ₫`;
+        minAmountSlider.setAttribute('aria-valuetext', `${priceFormat.format(min)} đồng`);
+        maxAmountSlider.setAttribute('aria-valuetext', `${priceFormat.format(max)} đồng`);
+        minAmountSlider.style.zIndex = min === max ? '3' : '2';
+        maxAmountSlider.style.zIndex = '2';
+      }
+      function filterRows() {
+        const query = document.getElementById('subscriptionSearch').value.trim().toLocaleLowerCase('vi');
+        const min = Number(minAmountSlider.value);
+        const max = Number(maxAmountSlider.value);
+        const dueFrom = document.getElementById('dueFrom').value;
+        const dueTo = document.getElementById('dueTo').value;
+        const startFrom = document.getElementById('startFrom').value;
+        const startTo = document.getElementById('startTo').value;
+        let count = 0;
+        mobileRecords.replaceChildren();
+        rows.forEach(row => {
+          const match = row.dataset.name.includes(query) && Number(row.dataset.amount) >= min && Number(row.dataset.amount) <= max &&
+            (!dueFrom || row.dataset.due >= dueFrom) && (!dueTo || row.dataset.due <= dueTo) &&
+            (!startFrom || row.dataset.start >= startFrom) && (!startTo || row.dataset.start <= startTo);
+          row.hidden = !match;
+          if (match) {
+            count++;
+            const cells = row.children;
+            const card = document.createElement('article');
+            card.className = 'mobile-card';
+            card.innerHTML = `<div class="mobile-card-head"><div class="service-cell">${cells[0].querySelector('.service-cell').innerHTML}</div>${cells[3].innerHTML}</div><div class="mobile-card-main"><div class="mobile-card-date">${cells[1].querySelector('.due-cell-content').innerHTML}</div><div class="mobile-card-cost"><span>Chi phí / tháng</span><strong>${cells[4].textContent}</strong></div></div><div class="mobile-card-footer"><span class="mobile-card-cycle">${cells[2].textContent}</span><button class="sub-row-action" data-edit="${row.dataset.edit}" aria-label="Sửa ${row.dataset.edit}">Sửa</button></div>`;
+            mobileRecords.append(card);
+          }
+        });
+        document.getElementById('resultCount').textContent = `${count} gói định kỳ`;
+        tableWrap.classList.toggle('is-empty', count === 0);
+        if (count === 0) {
+          listMessage.hidden = false;
+          listMessage.textContent = query || min > 0 || max < rangeMax || dueFrom || dueTo || startFrom || startTo ? 'Không có kết quả phù hợp. Hãy đổi hoặc xóa một số điều kiện lọc.' : 'Chưa có subscription. Thêm dịch vụ đầu tiên để bắt đầu.';
+        } else listMessage.hidden = true;
+      }
+      document.getElementById('subscriptionSearch').addEventListener('input', filterRows);
+      minAmountSlider.addEventListener('input', () => updatePriceRange('min'));
+      maxAmountSlider.addEventListener('input', () => updatePriceRange('max'));
+      updatePriceRange();
+      filterPanel.addEventListener('submit', event => {
+        event.preventDefault();
+        const minField = document.getElementById('minAmount');
+        const maxField = document.getElementById('maxAmount');
+        const invalid = Number(minField.value || 0) < 0 || Number(maxField.value || 0) < 0 ||
+          (minField.value && maxField.value && Number(minField.value) > Number(maxField.value)) ||
+          invalidRange('dueFrom', 'dueTo') || invalidRange('startFrom', 'startTo');
+        document.getElementById('filterError').hidden = !invalid;
+        if (!invalid) filterRows();
+      });
+      document.querySelectorAll('[data-reset-filters]').forEach(button => button.addEventListener('click', () => {
+        document.getElementById('subscriptionSearch').value = '';
+        filterPanel.reset(); updatePriceRange(); document.getElementById('filterError').hidden = true; filterRows();
+      }));
+      document.getElementById('mobileRecords').addEventListener('click', event => {
+        const edit = event.target.closest('[data-edit]');
+        if (!edit) return;
+        editSubscription(edit.dataset.edit);
+      });
+      filterRows();
+
+      const form = document.getElementById('subscriptionForm');
+      const modal = document.getElementById('budgetModal');
+      const nameField = document.getElementById('serviceName');
+      const amountField = document.getElementById('amount');
+      const dueDateField = document.getElementById('dueDate');
+      const startDateField = document.getElementById('startDate');
+      const budgetWarning = document.getElementById('budgetWarning');
+      const amountErrors = [
+        [nameField, 'serviceNameError', () => Boolean(nameField.value.trim()), 'Nhập tên dịch vụ.'],
+        [amountField, 'amountError', () => Number.isFinite(Number(amountField.value)) && Number(amountField.value) > 0, 'Nhập số tiền lớn hơn 0.'],
+        [dueDateField, 'dueDateError', () => Boolean(dueDateField.value), 'Chọn ngày đến hạn tiếp theo.'],
+        [startDateField, 'startDateError', () => Boolean(startDateField.value && startDateField.value <= todayInAccountZone()), 'Ngày bắt đầu không được ở tương lai.']
+      ];
+      function saveDemo() {
+        modal.classList.remove('is-open');
+        stateSelect.value = 'loading';
+        applyState('loading', 'form');
+        setTimeout(() => {
+          stateSelect.value = 'success';
+          document.getElementById('successMonthlySpend').textContent = formatVnd(lastBudgetResult.projected);
+          applyState('success', 'form');
+          const result = lastBudgetResult;
+          const outcome = result.status !== 'ACTIVE'
+            ? `Chi phí đang hoạt động là ${formatVnd(result.projected)}.`
+            : result.difference > 0
+              ? `Hạn mức tháng vượt ${formatVnd(result.difference)}.`
+              : result.difference === 0
+                ? 'Chi phí tháng vừa chạm hạn mức.'
+                : `Hạn mức tháng còn ${formatVnd(Math.abs(result.difference))}.`;
+          showToast(`Đã lưu. ${outcome}`);
+        }, 650);
+      }
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        const invalid = amountErrors.filter(([field, errorId, isValid, message]) => {
+          const valid = isValid();
+          const error = document.getElementById(errorId);
+          error.textContent = valid ? '' : message;
+          error.hidden = valid;
+          field.closest('.form-field').classList.toggle('has-error', !valid);
+          if (valid) field.removeAttribute('aria-invalid');
+          else field.setAttribute('aria-invalid', 'true');
+          return !valid;
+        });
+        document.getElementById('formError').hidden = invalid.length === 0;
+        if (invalid.length) {
+          invalid[0][0].focus();
+          return;
+        }
+        const result = updateBudgetPreview();
+        budgetWarning.hidden = !result.threshold;
+        if (!result.threshold) return saveDemo();
+        const condition = result.difference > 0 ? `vượt hạn mức ${formatVnd(result.difference)}` : 'đạt đúng hạn mức';
+        budgetWarning.textContent = `Sau khi lưu, chi phí tháng là ${formatVnd(result.projected)} — ${condition}. Bạn vẫn có thể lưu.`;
+        document.getElementById('budgetTitle').textContent = result.difference > 0 ? 'Chi phí sẽ vượt hạn mức' : 'Chi phí sẽ chạm hạn mức';
+        document.getElementById('budgetDescription').textContent = `Lưu “${nameField.value.trim()}” sẽ đưa chi phí tháng lên ${formatVnd(result.projected)} và ${condition}. Bạn vẫn có thể tiếp tục lưu.`;
+        lastFocus = document.activeElement;
+        modal.classList.add('is-open');
+        document.getElementById('reviewForm').focus();
+      });
+      document.getElementById('reviewForm').addEventListener('click', () => {
+        modal.classList.remove('is-open'); if (lastFocus) lastFocus.focus();
+      });
+      document.getElementById('continueSave').addEventListener('click', () => {
+        saveDemo();
+      });
+      amountErrors.forEach(([field, errorId]) => {
+        field.addEventListener('input', () => {
+          const error = document.getElementById(errorId);
+          error.hidden = true;
+          field.removeAttribute('aria-invalid');
+          field.closest('.form-field').classList.remove('has-error');
+          document.getElementById('formError').hidden = true;
+        });
+        field.addEventListener('change', updateBudgetPreview);
+      });
+      ['amount', 'currency', 'cycle', 'status'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateBudgetPreview);
+        document.getElementById(id).addEventListener('change', updateBudgetPreview);
+      });
+
+      let toastTimer;
+      function showToast(message) {
+        const toast = document.getElementById('toast');
+        toast.textContent = message; toast.hidden = false;
+        clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.hidden = true; }, 4000);
+      }
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && modal.classList.contains('is-open')) {
+          modal.classList.remove('is-open'); if (lastFocus) lastFocus.focus();
+        }
+        if (modal.classList.contains('is-open') && event.key === 'Tab') {
+          const focusable = [...modal.querySelectorAll('button:not(:disabled)')];
+          const first = focusable[0], last = focusable[focusable.length - 1];
+          if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+          else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+        }
+      });
+      showPage(location.hash.slice(1) || 'dashboard');
+    })();
+  </script>
+</body>
+</html>

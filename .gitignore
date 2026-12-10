@@ -1,0 +1,14 @@
+# Local SQLite database and runtime files
+.data/
+*.db-shm
+*.db-wal
+
+node_modules
+.nuxt/
+.output/
+.env*
+
+morkit/
+.morkit-lock.json
+
+.claude

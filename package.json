@@ -1,0 +1,41 @@
+{
+  "name": "myrenewals",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db:prepare": "node scripts/prepare-db-dir.mjs",
+    "predb:generate": "npm run db:prepare",
+    "predb:migrate": "npm run db:prepare",
+    "predb:studio": "npm run db:prepare",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio",
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare",
+    "test": "vitest run",
+    "smoke:api": "bash scripts/smoke-api.sh",
+    "typecheck": "nuxt typecheck"
+  },
+  "dependencies": {
+    "@iconify-json/lucide": "^1.2.165",
+    "@internationalized/date": "^3.12.4",
+    "@nuxt/ui": "^4.13.1",
+    "better-sqlite3": "^13.2.0",
+    "drizzle-orm": "^0.45.4",
+    "nuxt": "^4.7.1",
+    "nuxt-auth-utils": "^0.6.4",
+    "resend": "^6.43.1",
+    "tailwindcss": "^4.3.5",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "dotenv": "^18.0.10",
+    "drizzle-kit": "^0.31.11",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.1"
+  }
+}

@@ -1,0 +1,22 @@
+export default defineNuxtConfig({
+  modules: ['@nuxt/ui', 'nuxt-auth-utils'],
+  css: ['~/assets/css/main.css'],
+  runtimeConfig: {
+    // 30 days; h3 also rejects older sealed sessions server-side, not only via cookie expiry.
+    session: { maxAge: 60 * 60 * 24 * 30 }
+  },
+  routeRules: {
+    '/**': {
+      headers: { 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' }
+    }
+  },
+  vite: {
+    ssr: { noExternal: ['unctx'] }
+  },
+  app: {
+    head: {
+      title: 'MyRenewals',
+      meta: [{ name: 'description', content: 'Theo dõi chi phí định kỳ và các mốc gia hạn.' }]
+    }
+  }
+})

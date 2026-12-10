@@ -54,6 +54,19 @@ Tài liệu này ghi lại các quyết định được chủ sản phẩm đư
 | 20 | Người review prototype là reviewer con người; đánh giá chủ yếu theo cảm quan và nhu cầu cá nhân. | Đã chốt; scorecard/tiêu chí quy chuẩn là thông tin tham khảo. |
 | 21 | Các tính năng mới xếp P1 theo thời gian triển khai. | Đã chốt; có thể trì hoãn theo nguồn lực. |
 
+## Quyết định ngày 2026-12-10 (đóng OQ-01, 02, 03, 04, 08, 09, 10)
+
+| OQ | Quyết định |
+|---|---|
+| OQ-01 | Chi tiêu một lần (MVP tối thiểu): tên, số tiền, tiền tệ, thời điểm chi `spentAt` (datetime + timezone như record khác) và ghi chú. Có danh sách, tạo/sửa/xóa; xóa mềm, khôi phục trong 7 ngày, lưu lịch sử như subscription. Tính vào hạn mức của tháng lịch chứa `spentAt`. |
+| OQ-02 | Hạn mức dùng tháng lịch theo timezone tài khoản. Subscription ACTIVE tính đủ monthly equivalent (năm ÷ 12), không prorate. |
+| OQ-03 | Khi đổi currency mặc định, quy đổi hạn mức bằng tỷ giá lưu gần nhất và làm tròn half-up về minor unit của currency mới. |
+| OQ-04 | Tính chính xác, chỉ làm tròn half-up một lần về minor unit ở giá trị cuối (từng mục hiển thị và từng tổng). |
+| OQ-08 | Lấy ngày đến hạn theo timezone record, trừ `reminderDays` theo lịch đó, rồi nhắc lúc 00:00 ngày đó theo timezone tài khoản. `reminderDays=0` với giờ đến hạn 00:00 thì nhắc 00:00 ngày trước đó. |
+| OQ-09 | Chưa từng có tỷ giá: vẫn cho lưu, hiển thị số tiền gốc kèm “chưa có tỷ giá”, loại khỏi tổng quy đổi và báo tổng chưa đầy đủ. |
+| OQ-10 | Không snapshot tỷ giá theo record; mọi hiển thị/tổng dùng tỷ giá lưu mới nhất và hiển thị tỷ giá cùng thời điểm áp dụng. |
+| Kênh nhắc | MVP chỉ làm nhắc trong ứng dụng (tính khi đọc, không scheduler); email và push tạm hoãn. |
+
 ## Câu hỏi còn mở
 
 | ID | Câu hỏi cần quyết định | Lý do/ảnh hưởng |

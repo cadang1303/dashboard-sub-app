@@ -1,6 +1,6 @@
 # MyRenewals – Documentation Index
 
-`docs/01-product/product-brief.md`, `requirements-analysis.md`, and `open-questions.md` are the canonical product sources and supersede conflicting decisions in the older 00–12 documents. UX, design, and prototype docs under `02-ux/`, `03-design/`, and `04-prototype/` define the reviewed experience/prototype scope. OQ-01 through OQ-10 remain open. Keep them open; do not infer notification provider/scheduler, deployment, or session-revocation design. Nuxt UI production adoption requires explicit human approval; its scorecard is supporting evidence, not a numeric gate.
+`docs/01-product/product-brief.md`, `requirements-analysis.md`, and `open-questions.md` are the canonical product sources and supersede conflicting decisions in the older 00–12 documents. UX, design, and prototype docs under `02-ux/`, `03-design/`, and `04-prototype/` define the reviewed experience/prototype scope. OQ-01 through OQ-10 remain open. Keep them open; do not infer notification provider/scheduler, deployment, or session-revocation design. Nuxt UI production adoption requires explicit human approval; its scorecard is supporting evidence, not a numeric gate. The current prototype result is recorded in [the Nuxt UI v4 scorecard](04-prototype/nuxt-ui-v4-scorecard.md).
 
 | Document | Purpose |
 |---|---|

@@ -5,6 +5,8 @@ export default defineNuxtConfig({
     // 30 days; h3 also rejects older sealed sessions server-side, not only via cookie expiry.
     session: { maxAge: 60 * 60 * 24 * 30 }
   },
+  // Nitro's esbuild defaults to es2019, which lacks the BigInt literals (10n) used for money math.
+  nitro: { esbuild: { options: { target: 'es2022' } } },
   routeRules: {
     '/**': {
       headers: {

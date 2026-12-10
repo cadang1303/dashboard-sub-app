@@ -34,7 +34,8 @@ const schema = z.object({
 })
 
 const initial = props.initial
-const state = reactive({
+// shallow: deep reactive() unwraps CalendarDate into a type UInputDate rejects
+const state = shallowReactive({
   name: initial?.name ?? '',
   amount: initial?.amount ?? '',
   currency: initial?.currency ?? 'VND',

@@ -53,16 +53,16 @@ export function listSubscriptions(userId: string, query: SubscriptionListQuery, 
   const filters: (SQL | undefined)[] = [
     eq(t.userId, userId),
     query.deleted ? isNotNull(t.deletedAt) : isNull(t.deletedAt),
-    query.status && eq(t.status, query.status),
+    query.status ? eq(t.status, query.status) : undefined,
     // shortcut: SQLite lower() folds ASCII only, so Vietnamese capitals with diacritics match case-sensitively; add a normalized name column if users report misses.
     query.search ? sql`instr(lower(${t.name}), lower(${query.search})) > 0` : undefined,
-    query.currency && eq(t.currency, query.currency),
+    query.currency ? eq(t.currency, query.currency) : undefined,
     query.amountMin && query.currency ? gte(t.amountMinor, toMinor(query.amountMin, query.currency)) : undefined,
     query.amountMax && query.currency ? lte(t.amountMinor, toMinor(query.amountMax, query.currency)) : undefined,
-    query.dueFrom && gte(t.nextBillingDate, query.dueFrom),
-    query.dueTo && lte(t.nextBillingDate, query.dueTo),
-    query.startFrom && gte(t.startedAt, query.startFrom),
-    query.startTo && lte(t.startedAt, query.startTo),
+    query.dueFrom ? gte(t.nextBillingDate, query.dueFrom) : undefined,
+    query.dueTo ? lte(t.nextBillingDate, query.dueTo) : undefined,
+    query.startFrom ? gte(t.startedAt, query.startFrom) : undefined,
+    query.startTo ? lte(t.startedAt, query.startTo) : undefined,
   ]
   const where = and(...filters.filter(Boolean))
   const order = query.sortOrder === 'desc' ? desc : asc

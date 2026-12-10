@@ -62,7 +62,8 @@ npm install
 npm run db:migrate      # creates the DB directory and applies drizzle/ migrations
 npm run dev             # http://localhost:3000
 npm test                # Vitest unit/service tests
-npm run typecheck       # nuxt typecheck (vue-tsc)
+npm run typecheck       # nuxt typecheck (vue-tsc): app, server, shared, tests
+npm run check           # typecheck + tests; run before every push (no CI yet)
 npm run build && APP_URL=http://localhost:3000 node .output/server/index.mjs
 npm run smoke:api       # API-flow smoke test against the build, on a throwaway DB
 ```

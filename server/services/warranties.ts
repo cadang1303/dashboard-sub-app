@@ -73,13 +73,13 @@ export function listWarranties(userId: string, query: WarrantyListQuery, now = n
     query.deleted ? isNotNull(t.deletedAt) : isNull(t.deletedAt),
     // shortcut: SQLite lower() folds ASCII only; add a normalized name column if users report misses.
     query.search ? sql`instr(lower(${t.name}), lower(${query.search})) > 0` : undefined,
-    query.currency && eq(t.currency, query.currency),
+    query.currency ? eq(t.currency, query.currency) : undefined,
     query.priceMin && query.currency ? gte(t.purchasePriceMinor, toMinor(query.priceMin, query.currency, 'priceMin')) : undefined,
     query.priceMax && query.currency ? lte(t.purchasePriceMinor, toMinor(query.priceMax, query.currency, 'priceMax')) : undefined,
-    query.endFrom && gte(t.warrantyEndsAt, query.endFrom),
-    query.endTo && lte(t.warrantyEndsAt, query.endTo),
-    query.purchaseFrom && gte(t.purchaseDate, query.purchaseFrom),
-    query.purchaseTo && lte(t.purchaseDate, query.purchaseTo),
+    query.endFrom ? gte(t.warrantyEndsAt, query.endFrom) : undefined,
+    query.endTo ? lte(t.warrantyEndsAt, query.endTo) : undefined,
+    query.purchaseFrom ? gte(t.purchaseDate, query.purchaseFrom) : undefined,
+    query.purchaseTo ? lte(t.purchaseDate, query.purchaseTo) : undefined,
   ]
   const where = and(...filters.filter(Boolean))
   const order = query.sortOrder === 'desc' ? desc : asc

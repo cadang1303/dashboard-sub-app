@@ -16,7 +16,8 @@
     "postinstall": "nuxt prepare",
     "test": "vitest run",
     "smoke:api": "bash scripts/smoke-api.sh",
-    "typecheck": "nuxt typecheck"
+    "typecheck": "nuxt typecheck",
+    "check": "npm run typecheck && npm test"
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.165",

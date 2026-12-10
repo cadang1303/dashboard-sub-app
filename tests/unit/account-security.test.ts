@@ -96,6 +96,22 @@ describe('password reset', () => {
     await sec.notifyExistingAccount('flaky@example.test', 'https://app.test', later(1000), mailer)
     expect(sent).toHaveLength(1)
   })
+
+  it('sends one notice for concurrent registers and another after the cooldown', async () => {
+    const { sent, mailer } = inbox()
+    createUser('race@example.test', 'h')
+    await Promise.all([1, 2, 3].map(() => sec.notifyExistingAccount('race@example.test', 'https://app.test', now, mailer)))
+    expect(sent).toHaveLength(1)
+    await sec.notifyExistingAccount('race@example.test', 'https://app.test', later(sec.resendCooldownMs), mailer)
+    expect(sent).toHaveLength(2)
+    expect(sent[1]!.idempotencyKey).not.toBe(sent[0]!.idempotencyKey)
+  })
+
+  it('does nothing for an unknown email', async () => {
+    const { sent, mailer } = inbox()
+    await sec.notifyExistingAccount('nobody@example.test', 'https://app.test', now, mailer)
+    expect(sent).toHaveLength(0)
+  })
 })
 
 describe('change password', () => {

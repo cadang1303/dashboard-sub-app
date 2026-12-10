@@ -11,7 +11,6 @@ useHead({ title: 'Khoản chi đã xóa · MyRenewals' })
     title="Khoản chi đã xóa"
     back-label="Quay lại chi tiêu"
     empty-text="Không có khoản chi nào đã xóa."
-  >
-    <template #detail="{ item }">{{ `Chi ${formatLocalDateTime((item as ExpenseDto).spentAt)} · ${formatMoney((item as ExpenseDto).amount, (item as ExpenseDto).currency)} · ` }}</template>
-  </RecordsDeletedList>
+    :detail="(item: ExpenseDto) => `Chi ${formatLocalDateTime(item.spentAt)} · ${formatMoney(item.amount, item.currency)}`"
+  />
 </template>

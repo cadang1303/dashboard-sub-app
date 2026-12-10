@@ -48,7 +48,7 @@ export function parseDecimalToMinorUnits(
   const fractionDigits = getCurrencyFractionDigits(currency)
   const negative = decimalAmount.startsWith('-')
   const unsigned = negative ? decimalAmount.slice(1) : decimalAmount
-  const [whole, fraction = ''] = unsigned.split('.')
+  const [whole = '0', fraction = ''] = unsigned.split('.')
   if (fraction.length > fractionDigits) {
     throw new RangeError(`Amount exceeds ${fractionDigits} fractional digits for ${currency}`)
   }

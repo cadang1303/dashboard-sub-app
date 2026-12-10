@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { restoreWindowDays } from '#shared/constants'
 import type { AuditEventDto, WarrantyDto } from '#shared/types/domain'
 
 definePageMeta({ layout: 'dashboard' })
@@ -32,7 +33,7 @@ async function act(request: () => Promise<{ data: WarrantyDto }>, success: (item
 
 const remove = () => act(
   () => apiFetch(`/api/warranties/${id}`, { method: 'DELETE' }),
-  item => `Đã xóa “${item.name}”. Có thể khôi phục trong 7 ngày.`,
+  item => `Đã xóa “${item.name}”. Có thể khôi phục trong ${restoreWindowDays} ngày.`,
 )
 const restore = () => act(
   () => apiFetch(`/api/warranties/${id}/restore`, { method: 'POST' }),
@@ -62,7 +63,7 @@ const fieldLabels: Record<string, string> = {
         variant="subtle"
         :title="warranty.restorableUntil
           ? `Đã xóa. Có thể khôi phục đến ${formatInstant(warranty.restorableUntil, accountTimezone)}.`
-          : 'Đã xóa quá 7 ngày. Bản ghi và lịch sử chỉ còn để xem.'"
+          : `Đã xóa quá ${restoreWindowDays} ngày. Bản ghi và lịch sử chỉ còn để xem.`"
         class="detail-banner"
       >
         <template v-if="warranty.restorableUntil" #actions>
@@ -102,7 +103,7 @@ const fieldLabels: Record<string, string> = {
       <UModal v-model:open="deleteOpen" :title="`Xóa “${warranty.name}”?`">
         <template #body>
           <p>{{ [warranty.brand, warranty.model].filter(Boolean).join(' ') || warranty.category }} · hết bảo hành {{ formatLocalDateTime(warranty.warrantyEndsAt) }}</p>
-          <p>Bạn có thể khôi phục trong 7 ngày. Lịch sử luôn được giữ lại.</p>
+          <p>Bạn có thể khôi phục trong {{ restoreWindowDays }} ngày. Lịch sử luôn được giữ lại.</p>
         </template>
         <template #footer>
           <UButton color="neutral" variant="outline" @click="deleteOpen = false">Hủy</UButton>

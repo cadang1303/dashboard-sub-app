@@ -71,7 +71,7 @@ h2 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.4; }
 .page-header { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
 .eyebrow { margin: 0 0 6px; color: var(--slate); font-size: 14px; text-transform: capitalize; }
 .subhead { margin: 0; color: var(--slate); font-size: 15px; }
-.add-subscription-button { min-height: 44px; flex: 0 0 auto; }
+.add-record-button { min-height: 44px; flex: 0 0 auto; }
 .dash-statement { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(300px, .85fr); gap: 32px; margin: 4px 0 20px; padding: 24px 0; border-top: 3px solid var(--ink); border-bottom: 1px solid var(--rule); }
 .statement-primary { display: flex; min-width: 0; flex-direction: column; justify-content: center; padding-right: 32px; border-right: 1px solid var(--rule); }
 .statement-kicker { margin: 0 0 8px; color: var(--slate); font-size: 16px; }
@@ -147,7 +147,7 @@ h2 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.4; }
   .mobile-header .avatar { width: 34px; height: 34px; flex-basis: 34px; }
   .app-content { padding: 22px 16px calc(104px + env(safe-area-inset-bottom)); }
   .page-header { align-items: flex-start; flex-direction: column; gap: 15px; margin-bottom: 20px; }
-  .page-header .add-subscription-button { width: 100%; justify-content: center; }
+  .page-header .add-record-button { width: 100%; justify-content: center; }
   h1 { font-size: 27px; }
   .dash-statement { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 18px; padding: 20px 0; }
   .statement-primary { padding: 0 0 16px; border-right: 0; border-bottom: 1px solid var(--rule); }
@@ -178,91 +178,91 @@ h2 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.4; }
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
-/* Record pages (subscriptions, warranties): list, form, detail, deleted. */
-/* from pages/subscriptions/index.vue */
-.subscriptions-page { min-width: 0; }
-.subscriptions-header { align-items: center; }
-.subscriptions-title-wrap { display: flex; min-width: 0; align-items: flex-start; gap: 14px; }
-.subscriptions-title-marker { width: 8px; min-height: 78px; flex: 0 0 8px; border-radius: 2px; background: var(--cobalt); box-shadow: 4px 4px 0 var(--chartreuse); }
-.subscriptions-title-wrap .eyebrow { margin-bottom: 3px; }
-.subscriptions-title-wrap .subhead { margin-top: 5px; }
-.subscriptions-toolbar { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(170px, 220px) minmax(170px, 220px) auto; align-items: end; gap: 16px; padding: 18px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
-.subscription-search-field, .filter-field, .toolbar-actions { display: grid; min-width: 0; gap: 6px; }
-.subscriptions-toolbar label { color: var(--ink); font-size: 14px; font-weight: 600; }
-.subscription-search-field input, .filter-field button, .toolbar-actions button { min-height: 44px; }
+/* Record pages (subscriptions, warranties, expenses): list, form, detail, deleted. */
+/* shared list pages (subscriptions, warranties, expenses); empty-state: subscriptions, warranties, dashboard, upcoming */
+.list-page { min-width: 0; }
+.list-header { align-items: center; }
+.list-title-wrap { display: flex; min-width: 0; align-items: flex-start; gap: 14px; }
+.list-title-marker { width: 8px; min-height: 78px; flex: 0 0 8px; border-radius: 2px; background: var(--cobalt); box-shadow: 4px 4px 0 var(--chartreuse); }
+.list-title-wrap .eyebrow { margin-bottom: 3px; }
+.list-title-wrap .subhead { margin-top: 5px; }
+.list-toolbar { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(170px, 220px) minmax(170px, 220px) auto; align-items: end; gap: 16px; padding: 18px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.search-field, .filter-field, .toolbar-actions { display: grid; min-width: 0; gap: 6px; }
+.list-toolbar label { color: var(--ink); font-size: 14px; font-weight: 600; }
+.search-field input, .filter-field button, .toolbar-actions button { min-height: 44px; }
 .toolbar-actions { display: flex; gap: 8px; }
 .clear-filter-button { min-height: 44px; justify-content: center; }
-.subscription-list-summary { display: flex; min-height: 52px; align-items: center; gap: 5px; color: var(--slate); font-size: 14px; }
-.subscription-list-summary strong { color: var(--ink); font-variant-numeric: tabular-nums; }
-.subscription-timezone { margin-left: auto; font-size: 12px; text-align: right; }
-.subscription-table-wrap { min-width: 0; border-top: 3px solid var(--ink); }
-.subscription-table { width: 100%; }
-.subscription-table table { width: 100%; table-layout: fixed; border-collapse: collapse; }
-.subscription-table th { padding: 13px 12px; border-bottom: 1px solid var(--rule); color: var(--slate); font-size: 12px; font-weight: 600; text-align: left; }
-.subscription-table td { padding: 17px 12px; border-bottom: 1px solid var(--rule); color: var(--ink); vertical-align: middle; }
-.subscription-table th:nth-child(1), .subscription-table td:nth-child(1) { width: 31%; padding-left: 4px; }
-.subscription-table th:nth-child(2), .subscription-table td:nth-child(2) { width: 21%; }
-.subscription-table th:nth-child(3), .subscription-table td:nth-child(3) { width: 29%; }
-.subscription-table th:nth-child(4), .subscription-table td:nth-child(4) { width: 19%; padding-right: 4px; }
-.subscription-service-cell { display: flex; min-width: 0; align-items: center; gap: 11px; }
+.list-summary { display: flex; min-height: 52px; align-items: center; gap: 5px; color: var(--slate); font-size: 14px; }
+.list-summary strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.list-timezone { margin-left: auto; font-size: 12px; text-align: right; }
+.record-table-wrap { min-width: 0; border-top: 3px solid var(--ink); }
+.record-table { width: 100%; }
+.record-table table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.record-table th { padding: 13px 12px; border-bottom: 1px solid var(--rule); color: var(--slate); font-size: 12px; font-weight: 600; text-align: left; }
+.record-table td { padding: 17px 12px; border-bottom: 1px solid var(--rule); color: var(--ink); vertical-align: middle; }
+.record-table th:nth-child(1), .record-table td:nth-child(1) { width: 31%; padding-left: 4px; }
+.record-table th:nth-child(2), .record-table td:nth-child(2) { width: 21%; }
+.record-table th:nth-child(3), .record-table td:nth-child(3) { width: 29%; }
+.record-table th:nth-child(4), .record-table td:nth-child(4) { width: 19%; padding-right: 4px; }
+.record-service-cell { display: flex; min-width: 0; align-items: center; gap: 11px; }
 .service-initial { display: grid; width: 38px; height: 38px; flex: 0 0 38px; place-items: center; border-radius: 8px 8px 8px 3px; background: var(--surface-subtle); color: var(--ink); font-weight: 700; }
 .service-copy { display: grid; min-width: 0; gap: 2px; }
 .service-copy strong, .service-copy h2 { overflow: hidden; margin: 0; color: var(--ink); font-size: 15px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .service-copy small { overflow: hidden; color: var(--slate); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.subscription-amount { display: block; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.subscription-cycle { display: block; margin-top: 3px; color: var(--slate); font-size: 12px; }
-.subscription-next-date { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.subscription-next-timezone { display: block; color: var(--slate); font-size: 11px; font-weight: 400; line-height: 1.3; }
+.record-amount { display: block; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.record-cycle { display: block; margin-top: 3px; color: var(--slate); font-size: 12px; }
+.record-next-date { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.record-next-timezone { display: block; color: var(--slate); font-size: 11px; font-weight: 400; line-height: 1.3; }
 .date-marker { width: 8px; height: 8px; flex: 0 0 8px; border: 2px solid var(--cobalt-deep); border-radius: 50%; background: var(--electric-sky); }
-.subscription-card-list { display: none; margin: 0; padding: 0; list-style: none; }
-.subscription-card { min-width: 0; padding: 16px 0; border-top: 1px solid var(--rule); }
-.subscription-card-heading { display: flex; min-width: 0; align-items: center; gap: 10px; }
-.subscription-card-heading .service-copy { flex: 1; }
-.subscription-card-heading > :last-child { flex: 0 0 auto; }
-.subscription-card-details { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 12px; margin: 15px 0 0 48px; }
-.subscription-card-details > div { min-width: 0; }
-.subscription-card-details dt { margin-bottom: 3px; color: var(--slate); font-size: 12px; }
-.subscription-card-details dd { margin: 0; color: var(--ink); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.subscription-card-details .subscription-next-date { font-size: 13px; font-weight: 500; white-space: normal; }
-.subscription-empty-state { display: grid; justify-items: start; gap: 10px; padding: 26px 0; border-top: 3px solid var(--ink); }
-.subscription-empty-state h2 { margin: 0; font-size: 20px; }
-.subscription-empty-state p { max-width: 42ch; margin: 0 0 4px; color: var(--slate); }
+.record-card-list { display: none; margin: 0; padding: 0; list-style: none; }
+.record-card { min-width: 0; padding: 16px 0; border-top: 1px solid var(--rule); }
+.record-card-heading { display: flex; min-width: 0; align-items: center; gap: 10px; }
+.record-card-heading .service-copy { flex: 1; }
+.record-card-heading > :last-child { flex: 0 0 auto; }
+.record-card-details { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 12px; margin: 15px 0 0 48px; }
+.record-card-details > div { min-width: 0; }
+.record-card-details dt { margin-bottom: 3px; color: var(--slate); font-size: 12px; }
+.record-card-details dd { margin: 0; color: var(--ink); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.record-card-details .record-next-date { font-size: 13px; font-weight: 500; white-space: normal; }
+.empty-state { display: grid; justify-items: start; gap: 10px; padding: 26px 0; border-top: 3px solid var(--ink); }
+.empty-state h2 { margin: 0; font-size: 20px; }
+.empty-state p { max-width: 42ch; margin: 0 0 4px; color: var(--slate); }
 
 @media (max-width: 1100px) {
-  .subscriptions-toolbar { grid-template-columns: minmax(200px, 1fr) minmax(150px, 200px) minmax(150px, 200px) auto; gap: 12px; }
-  .subscription-table th, .subscription-table td { padding-right: 8px; padding-left: 8px; }
-  .subscription-table th:nth-child(1), .subscription-table td:nth-child(1) { width: 29%; }
-  .subscription-table th:nth-child(2), .subscription-table td:nth-child(2) { width: 20%; }
-  .subscription-table th:nth-child(3), .subscription-table td:nth-child(3) { width: 31%; }
-  .subscription-table th:nth-child(4), .subscription-table td:nth-child(4) { width: 20%; }
+  .list-toolbar { grid-template-columns: minmax(200px, 1fr) minmax(150px, 200px) minmax(150px, 200px) auto; gap: 12px; }
+  .record-table th, .record-table td { padding-right: 8px; padding-left: 8px; }
+  .record-table th:nth-child(1), .record-table td:nth-child(1) { width: 29%; }
+  .record-table th:nth-child(2), .record-table td:nth-child(2) { width: 20%; }
+  .record-table th:nth-child(3), .record-table td:nth-child(3) { width: 31%; }
+  .record-table th:nth-child(4), .record-table td:nth-child(4) { width: 20%; }
 }
 
 @media (max-width: 900px) {
-  .subscription-table-wrap { display: none; }
-  .subscription-card-list { display: grid; }
+  .record-table-wrap { display: none; }
+  .record-card-list { display: grid; }
 }
 
 @media (max-width: 767px) {
-  .subscriptions-header { align-items: flex-start; }
-  .subscriptions-title-marker { min-height: 76px; }
-  .subscriptions-toolbar { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 15px 0; }
-  .subscriptions-toolbar .clear-filter-button { width: 100%; }
-  .subscription-list-summary { min-height: 48px; flex-wrap: wrap; }
-  .subscription-timezone { width: 100%; margin: -7px 0 6px; text-align: left; }
-  .subscription-card-details { grid-template-columns: minmax(0, 1fr); gap: 10px; margin-left: 0; }
-  .subscription-card-details > div { display: grid; grid-template-columns: minmax(120px, .8fr) minmax(0, 1.2fr); align-items: baseline; gap: 8px; }
-  .subscription-card-details dt { margin: 0; }
+  .list-header { align-items: flex-start; }
+  .list-title-marker { min-height: 76px; }
+  .list-toolbar { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 15px 0; }
+  .list-toolbar .clear-filter-button { width: 100%; }
+  .list-summary { min-height: 48px; flex-wrap: wrap; }
+  .list-timezone { width: 100%; margin: -7px 0 6px; text-align: left; }
+  .record-card-details { grid-template-columns: minmax(0, 1fr); gap: 10px; margin-left: 0; }
+  .record-card-details > div { display: grid; grid-template-columns: minmax(120px, .8fr) minmax(0, 1.2fr); align-items: baseline; gap: 8px; }
+  .record-card-details dt { margin: 0; }
 }
 
 @media (max-width: 390px) {
-  .subscriptions-title-wrap { gap: 11px; }
-  .subscription-card-heading { align-items: flex-start; flex-wrap: wrap; }
-  .subscription-card-heading > :last-child { margin-left: 48px; }
-  .subscription-card-details > div { grid-template-columns: minmax(105px, .85fr) minmax(0, 1.15fr); }
-  .subscription-card-details dd { overflow-wrap: anywhere; }
+  .list-title-wrap { gap: 11px; }
+  .record-card-heading { align-items: flex-start; flex-wrap: wrap; }
+  .record-card-heading > :last-child { margin-left: 48px; }
+  .record-card-details > div { grid-template-columns: minmax(105px, .85fr) minmax(0, 1.15fr); }
+  .record-card-details dd { overflow-wrap: anywhere; }
 }
-.subscriptions-header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.subscriptions-header-actions a { min-height: 44px; }
+.list-header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.list-header-actions a { min-height: 44px; }
 .advanced-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; padding: 16px 0; border-bottom: 1px solid var(--rule); }
 .filter-group { display: grid; min-width: 0; gap: 6px; margin: 0; padding: 0; border: 0; }
 .filter-group legend { margin-bottom: 6px; color: var(--ink); font-size: 14px; font-weight: 600; }
@@ -270,12 +270,12 @@ h2 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.4; }
 .filter-group input, .filter-group button { min-height: 44px; }
 .service-link { color: inherit; text-decoration: none; }
 .service-link:hover strong, .service-link:hover h2 { text-decoration: underline; }
-.subscription-pagination { margin-top: 18px; }
+.list-pagination { margin-top: 18px; }
 
 @media (max-width: 900px) {
   .advanced-filters { grid-template-columns: minmax(0, 1fr); }
 }
-/* from components/subscriptions/Form.vue */
+/* record forms (subscriptions, warranties, expenses, account) */
 .record-form { border-top: 3px solid var(--ink); }
 .form-error { margin-top: 16px; }
 .form-section { padding: 22px 0 24px; border-bottom: 1px solid var(--rule); }
@@ -300,7 +300,7 @@ h2 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.4; }
   .form-actions { display: grid; grid-template-columns: 1fr; gap: 8px; }
   .form-cancel-button, .form-save-button { width: 100%; }
 }
-/* from pages/subscriptions/[id]/index.vue */
+/* detail pages (records + upcoming) */
 .detail-page { width: min(100%, 1040px); min-width: 0; margin: 0 auto; }
 .form-back-link { display: inline-flex; min-height: 40px; align-items: center; margin-bottom: 13px; font-size: 14px; font-weight: 600; text-decoration: none; }
 .detail-banner { margin-bottom: 18px; }
@@ -326,7 +326,7 @@ h2 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.4; }
   .detail-actions { width: 100%; }
   .detail-actions > * { flex: 1 1 100%; justify-content: center; }
 }
-/* from pages/subscriptions/deleted.vue */
+/* components/records/DeletedList.vue */
 .deleted-page { width: min(100%, 1040px); min-width: 0; margin: 0 auto; }
 .deleted-state { display: grid; justify-items: start; gap: 12px; padding: 22px 0; border-top: 3px solid var(--ink); color: var(--slate); }
 .deleted-list { margin: 0; padding: 0; border-top: 3px solid var(--ink); list-style: none; }
@@ -336,7 +336,7 @@ h2 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.4; }
 .deleted-copy small { color: var(--slate); font-size: 12px; }
 .deleted-list button { min-height: 44px; }
 .deleted-pagination { margin-top: 18px; }
-/* from pages/subscriptions/new.vue */
+/* form pages (records + account settings/security) */
 .record-form-page { width: min(100%, 1040px); min-width: 0; margin: 0 auto; }
 .form-page-header { margin-bottom: 24px; }
 .form-back-link:hover { text-decoration: underline; }
@@ -346,7 +346,7 @@ h2 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.4; }
   .form-page-header { margin-bottom: 19px; }
   .form-back-link { margin-bottom: 10px; }
 }
-/* from pages/subscriptions/[id]/edit.vue */
+/* edit messages (records + account) */
 .edit-message { display: grid; justify-items: start; gap: 12px; padding: 22px 0; border-top: 3px solid var(--ink); color: var(--slate); }
 /* status chips (subscription status, warranty state) */
 .status-chip { display: inline-flex; min-height: 28px; align-items: center; gap: 7px; padding: 3px 9px; border: 1px solid transparent; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1.25; white-space: nowrap; }
@@ -354,9 +354,9 @@ h2 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.4; }
 .status-active { border-color: #c8e5de; background: #eaf5f2; color: #216b63; }
 .status-paused { border-color: #ecd2bf; background: #fff3e8; color: #8a4b00; }
 .status-cancelled { border-color: #f1c7c2; background: #fdecea; color: var(--danger); }
-/* warranty list has no status filter: three toolbar columns */
+/* warranty and expense lists have no status filter: three toolbar columns */
 @media (min-width: 768px) {
-  .warranty-toolbar { grid-template-columns: minmax(200px, 1fr) minmax(170px, 240px) auto; }
+  .compact-toolbar { grid-template-columns: minmax(200px, 1fr) minmax(170px, 240px) auto; }
 }
 .form-demo-note { grid-column: 1 / -1; margin: -2px 0 0; padding: 12px 14px; border-left: 3px solid var(--amber); background: #fff3e8; color: var(--slate); font-size: 13px; }
 .form-demo-note strong { display: block; margin-top: 4px; color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -372,7 +372,7 @@ h2 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.4; }
 .reminder-list { display: grid; gap: 4px; margin: 4px 0 0; padding: 0; list-style: none; }
 /* Tablet with sidebar: the 3–4 column toolbar is wider than the content area, so wrap it to two columns. */
 @media (min-width: 768px) and (max-width: 900px) {
-  .subscriptions-toolbar, .warranty-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .list-toolbar, .compact-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .toolbar-actions { grid-column: 1 / -1; flex-wrap: wrap; }
 }
 .skip-link { position: fixed; z-index: 20; top: 8px; left: 8px; padding: 8px 12px; border-radius: 4px; background: var(--white); color: var(--cobalt-deep); font-weight: 600; transform: translateY(-200%); }

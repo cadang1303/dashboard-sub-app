@@ -2,10 +2,12 @@ import { sendVerificationEmail } from '../../../services/account-security'
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event)
+  // Outside the try: a missing APP_URL is a config error (500), not a mail failure.
+  const base = appUrl(event)
   try {
-    return { data: { sent: await sendVerificationEmail(userId, appUrl(event)) } }
+    return { data: { sent: await sendVerificationEmail(userId, base) } }
   } catch (error) {
     console.error('[mail] verification email failed:', (error as Error).message)
-    throw createError({ statusCode: 502, message: 'Không gửi được email lúc này. Vui lòng thử lại sau.', data: { code: 'MAIL_FAILED' } })
+    fail(502, 'MAIL_FAILED', 'Không gửi được email lúc này. Vui lòng thử lại sau.')
   }
 })

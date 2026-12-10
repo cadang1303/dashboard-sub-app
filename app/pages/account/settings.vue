@@ -53,7 +53,7 @@ async function save() {
       },
     })
     toast.add({ title: 'Đã lưu cài đặt', color: 'success' })
-    await Promise.all([refresh(), refreshNuxtData(['account-me', 'budget-summary'])])
+    await Promise.all([refresh(), refreshNuxtData('account-me')])
   } catch (err) {
     const body = apiError(err)
     const details = body.data?.details ?? []

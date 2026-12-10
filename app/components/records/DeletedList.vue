@@ -1,8 +1,6 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="T extends { id: string, name: string, deletedAt: string | null, restorableUntil: string | null }">
+import { restoreWindowDays } from '#shared/constants'
 import type { Paginated } from '#shared/types/domain'
-
-/** The fields every soft-deletable record DTO shares; pages cast `item` in the detail slot for the rest. */
-type T = { id: string, name: string, deletedAt: string | null, restorableUntil: string | null }
 
 const props = defineProps<{
   /** API collection and page path segment, e.g. `subscriptions`. */
@@ -11,8 +9,9 @@ const props = defineProps<{
   backLabel: string
   emptyText: string
   sortBy?: string
+  /** Record-specific facts shown before the deletion info; typing it fixes T for the page. */
+  detail?: (item: T) => string
 }>()
-defineSlots<{ detail?: (props: { item: T }) => unknown }>()
 
 const toast = useToast()
 const accountTimezone = useAccountTimezone()
@@ -22,6 +21,13 @@ const { data, status, error, refresh } = await useApiFetch<Paginated<T>>(`/api/$
 })
 const items = computed(() => data.value?.data ?? [])
 const restoringId = ref<string | null>(null)
+
+function summary(item: T) {
+  const deleted = item.deletedAt && `xóa lúc ${formatInstant(item.deletedAt, accountTimezone.value)}`
+  const restore = item.restorableUntil ? `khôi phục được đến ${formatInstant(item.restorableUntil, accountTimezone.value)}` : 'đã quá hạn khôi phục'
+  const text = [props.detail?.(item), deleted, restore].filter(Boolean).join(' · ')
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
 
 async function restore(item: T) {
   restoringId.value = item.id
@@ -43,7 +49,7 @@ async function restore(item: T) {
     <header class="page-header">
       <div>
         <h1 id="deleted-title">{{ title }}</h1>
-        <p class="subhead">Khôi phục trong 7 ngày sau khi xóa. Sau đó bản ghi và lịch sử chỉ còn để xem.</p>
+        <p class="subhead">Khôi phục trong {{ restoreWindowDays }} ngày sau khi xóa. Sau đó bản ghi và lịch sử chỉ còn để xem.</p>
       </div>
     </header>
 
@@ -58,7 +64,7 @@ async function restore(item: T) {
         <div class="deleted-copy">
           <NuxtLink :to="`/${resource}/${item.id}`"><strong>{{ item.name }}</strong></NuxtLink>
           <small>
-            <slot name="detail" :item="item" />{{ `${$slots.detail ? 'xóa' : 'Xóa'} lúc ${formatInstant(item.deletedAt!, accountTimezone)} · ` }}{{ item.restorableUntil ? `khôi phục được đến ${formatInstant(item.restorableUntil, accountTimezone)}` : 'đã quá hạn khôi phục' }}
+            {{ summary(item) }}
           </small>
         </div>
         <UButton v-if="item.restorableUntil" variant="outline" :loading="restoringId === item.id" @click="restore(item)">Khôi phục</UButton>

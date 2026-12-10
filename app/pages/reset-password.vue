@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { z } from 'zod'
+import { tokenTtlMinutes } from '#shared/constants'
 import { passwordSchema } from '#shared/schemas/auth'
 
 definePageMeta({ layout: 'auth' })
@@ -32,7 +33,7 @@ async function submit() {
 <template>
   <h1 class="auth-title">Đặt lại mật khẩu</h1>
   <div v-if="invalid" class="auth-form">
-    <UAlert color="warning" variant="subtle" title="Liên kết không hợp lệ hoặc đã hết hạn (15 phút)." role="alert" />
+    <UAlert color="warning" variant="subtle" :title="`Liên kết không hợp lệ hoặc đã hết hạn (${tokenTtlMinutes} phút).`" role="alert" />
     <UButton to="/forgot-password" block variant="outline">Gửi liên kết mới</UButton>
   </div>
   <UForm v-else :schema="schema" :state="state" class="auth-form" @submit="submit">

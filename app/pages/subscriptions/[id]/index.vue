@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { restoreWindowDays } from '#shared/constants'
 import type { AuditEventDto, SubscriptionDto } from '#shared/types/domain'
 
 definePageMeta({ layout: 'dashboard' })
@@ -25,7 +26,7 @@ async function act(request: () => Promise<{ data: SubscriptionDto }>, success: (
     toast.add({ title: success(updated), color: 'success' })
     renewOpen.value = false
     deleteOpen.value = false
-    await Promise.all([refresh(), refreshHistory(), refreshNuxtData(['budget-summary', 'notifications'])])
+    await Promise.all([refresh(), refreshHistory()])
   } catch (err) {
     toast.add({ title: apiError(err).message ?? 'Không thể thực hiện lúc này. Vui lòng thử lại.', color: 'error' })
   } finally {
@@ -39,7 +40,7 @@ const renew = () => act(
 )
 const remove = () => act(
   () => apiFetch(`/api/subscriptions/${id}`, { method: 'DELETE' }),
-  sub => `Đã xóa “${sub.name}”. Có thể khôi phục trong 7 ngày.`,
+  sub => `Đã xóa “${sub.name}”. Có thể khôi phục trong ${restoreWindowDays} ngày.`,
 )
 const restore = () => act(
   () => apiFetch(`/api/subscriptions/${id}/restore`, { method: 'POST' }),
@@ -69,7 +70,7 @@ const fieldLabels: Record<string, string> = {
         variant="subtle"
         :title="subscription.restorableUntil
           ? `Đã xóa. Có thể khôi phục đến ${formatInstant(subscription.restorableUntil, accountTimezone)}.`
-          : 'Đã xóa quá 7 ngày. Bản ghi và lịch sử chỉ còn để xem.'"
+          : `Đã xóa quá ${restoreWindowDays} ngày. Bản ghi và lịch sử chỉ còn để xem.`"
         class="detail-banner"
       >
         <template v-if="subscription.restorableUntil" #actions>
@@ -117,7 +118,7 @@ const fieldLabels: Record<string, string> = {
       <UModal v-model:open="deleteOpen" :title="`Xóa “${subscription.name}”?`">
         <template #body>
           <p>{{ formatMoney(subscription.amount, subscription.currency) }} · {{ billingCycleLabels[subscription.billingCycle] }} · đến hạn {{ formatLocalDateTime(subscription.nextBillingDate) }}</p>
-          <p>Bạn có thể khôi phục trong 7 ngày. Lịch sử luôn được giữ lại.</p>
+          <p>Bạn có thể khôi phục trong {{ restoreWindowDays }} ngày. Lịch sử luôn được giữ lại.</p>
         </template>
         <template #footer>
           <UButton color="neutral" variant="outline" @click="deleteOpen = false">Hủy</UButton>

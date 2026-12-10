@@ -1,16 +1,9 @@
-import { maxReminderDays } from '#shared/constants'
+import { maxReminderDays, restoreWindowDays } from '#shared/constants'
+import type { BillingCycle, SubscriptionDueState, WarrantyState } from '#shared/types/domain'
 import { getLocalDateAt } from './timezone'
 
 /** A warranty ending within this many local days is EXPIRING_SOON. */
 export const warrantySoonDays = 30
-
-export type BillingCycle = 'MONTHLY' | 'YEARLY'
-export type SubscriptionDueState = 'OVERDUE' | 'DUE_TODAY' | 'UPCOMING'
-export type WarrantyState =
-  | 'EXPIRED'
-  | 'EXPIRES_TODAY'
-  | 'EXPIRING_SOON'
-  | 'UNDER_WARRANTY'
 
 export interface LocalDateTimeParts {
   year: number
@@ -23,7 +16,7 @@ export interface LocalDateTimeParts {
 
 const localDateTimePattern = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})$/
 const millisecondsPerDay = 24 * 60 * 60 * 1000
-const restoreWindowMs = 7 * millisecondsPerDay
+const restoreWindowMs = restoreWindowDays * millisecondsPerDay
 
 function makeUtcDate(year: number, month: number, day: number): Date {
   const date = new Date(0)
@@ -179,4 +172,9 @@ export function isRestoreEligible(
     && Number.isFinite(nowMs)
     && nowMs >= deletedAtMs
     && nowMs <= deletedAtMs + restoreWindowMs
+}
+
+/** Restore deadline (ISO) shown to the user, or null once the window has passed; same window as isRestoreEligible. */
+export function restorableUntil(deletedAt: Date | null, now: Date = new Date()): string | null {
+  return deletedAt && isRestoreEligible(deletedAt, now) ? new Date(deletedAt.getTime() + restoreWindowMs).toISOString() : null
 }

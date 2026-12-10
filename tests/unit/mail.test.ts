@@ -3,7 +3,7 @@ import { linkEmail } from '../../server/services/mail'
 
 describe('linkEmail', () => {
   it('escapes HTML in every interpolated value and keeps the idempotency key', () => {
-    const m = linkEmail('a@example.test', 'S', '<b>hi</b> & "x"', 'Go<', 'https://app.test/r?token=a"b&c', 'key-1')
+    const m = linkEmail('a@example.test', { subject: 'S', intro: '<b>hi</b> & "x"', action: 'Go<', url: 'https://app.test/r?token=a"b&c', idempotencyKey: 'key-1' })
     expect(m.idempotencyKey).toBe('key-1')
     expect(m.html).not.toContain('<b>')
     expect(m.html).toContain('&#60;b&#62;hi&#60;/b&#62; &#38; &#34;x&#34;')

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { tokenTtlMinutes } from '#shared/constants'
 import { useTestDb } from '../helpers/test-db'
 import type { MailMessage } from '../../server/services/mail'
 
@@ -8,6 +9,7 @@ const sec = await import('../../server/services/account-security')
 
 const now = new Date('2025-03-20T10:00:00Z')
 const later = (ms: number) => new Date(now.getTime() + ms)
+const ttlMs = tokenTtlMinutes * 60 * 1000
 const inbox = () => {
   const sent: MailMessage[] = []
   return { sent, mailer: async (m: MailMessage) => { sent.push(m) } }
@@ -15,16 +17,16 @@ const inbox = () => {
 const tokenFrom = (m: MailMessage) => new URL(m.text.match(/https?:\/\/\S+/)![0]).searchParams.get('token')!
 
 describe('email verification', () => {
-  it('sends a 15-minute single-use link and marks the account verified', async () => {
+  it('sends a TTL-limited single-use link and marks the account verified', async () => {
     const user = createUser('verify@example.test', 'h')!
     const { sent, mailer } = inbox()
     expect(await sec.sendVerificationEmail(user.id, 'https://app.test', now, mailer)).toBe(true)
     expect(sent[0]!.to).toBe('verify@example.test')
     expect(sent[0]!.text).toContain('https://app.test/verify-email?token=')
     const token = tokenFrom(sent[0]!)
-    sec.verifyEmail(token, later(14 * 60 * 1000))
+    sec.verifyEmail(token, later(ttlMs - 60 * 1000))
     expect(toPublicUser(findUserById(user.id)!).emailVerified).toBe(true)
-    expect(() => sec.verifyEmail(token, later(15 * 60 * 1000 - 1))).toThrow(/không hợp lệ/)
+    expect(() => sec.verifyEmail(token, later(ttlMs - 1))).toThrow(/không hợp lệ/)
     expect(await sec.sendVerificationEmail(user.id, 'https://app.test', later(10 * 60 * 1000), mailer)).toBe(false)
   })
 
@@ -33,7 +35,7 @@ describe('email verification', () => {
     const { sent, mailer } = inbox()
     await sec.sendVerificationEmail(user.id, 'https://app.test', now, mailer)
     expect(await sec.sendVerificationEmail(user.id, 'https://app.test', later(30 * 1000), mailer)).toBe(false)
-    expect(() => sec.verifyEmail(tokenFrom(sent[0]!), later(15 * 60 * 1000))).toThrow(/hết hạn/)
+    expect(() => sec.verifyEmail(tokenFrom(sent[0]!), later(ttlMs))).toThrow(/hết hạn/)
     expect(toPublicUser(findUserById(user.id)!).emailVerified).toBe(false)
   })
 
@@ -72,14 +74,27 @@ describe('password reset', () => {
     expect(stored.some((r) => r.token_hash === token)).toBe(false)
   })
 
-  it('mails the owner of a taken email once per cooldown, with a reset link', async () => {
+  it('mails the owner of a taken email once per cooldown, without touching their reset link', async () => {
     const { sent, mailer } = inbox()
     createUser('taken@example.test', 'h')
-    await sec.notifyExistingAccount('taken@example.test', 'https://app.test', now, mailer)
+    await sec.requestPasswordReset('taken@example.test', 'https://app.test', now, mailer)
+    const resetToken = tokenFrom(sent[0]!)
     await sec.notifyExistingAccount('taken@example.test', 'https://app.test', later(1000), mailer)
+    await sec.notifyExistingAccount('taken@example.test', 'https://app.test', later(2000), mailer)
+    expect(sent).toHaveLength(2) // reset + one notice; the second notice is inside its own cooldown
+    expect(sent[1]!.text).toContain('đã có tài khoản')
+    expect(sent[1]!.text).toContain('https://app.test/forgot-password')
+    expect(sent[1]!.text).not.toContain('token=')
+    sec.resetPassword(resetToken, 'new-hash', later(3000)) // the pending reset link still works
+  })
+
+  it('does not spend the notice cooldown when sending fails', async () => {
+    const { sent, mailer } = inbox()
+    createUser('flaky@example.test', 'h')
+    const failing = async () => { throw new Error('provider down') }
+    await expect(sec.notifyExistingAccount('flaky@example.test', 'https://app.test', now, failing)).rejects.toThrow('provider down')
+    await sec.notifyExistingAccount('flaky@example.test', 'https://app.test', later(1000), mailer)
     expect(sent).toHaveLength(1)
-    expect(sent[0]!.text).toContain('đã có tài khoản')
-    expect(tokenFrom(sent[0]!)).toBeTruthy()
   })
 })
 

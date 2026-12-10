@@ -74,7 +74,7 @@ Verification, password-reset, and change-password operations are required by pro
 }
 ```
 
-Validation: valid email, normalized case-insensitively; password is at least 8 characters with uppercase, lowercase, and digit; duplicate email returns 409. Hash passwords using the auth utility before persistence. Verification/reset tokens expire after 15 minutes and may be delivered later; change password revokes every active session. New auth endpoint paths and revocation mechanics are not specified here.
+Validation: valid email, normalized case-insensitively; password is at least 8 characters with uppercase, lowercase, and digit; new and already-registered emails both get `201 { data: { message } }` (no account enumeration); the owner of a taken email is notified by mail instead. Hash passwords using the auth utility before persistence. Verification/reset tokens expire after 15 minutes and may be delivered later; change password revokes every active session. New auth endpoint paths and revocation mechanics are not specified here.
 
 ### Login request
 
@@ -112,7 +112,7 @@ Never include `passwordHash`.
 - Tokens: 32 random bytes, only the SHA-256 hash is stored in `auth_tokens`. They expire after 15 minutes, are single-use, and a new token supersedes older unused ones of the same type. Invalid, expired, used or wrong-type tokens all return 400 `TOKEN_INVALID`.
 - Registration sends a verification email; a delivery failure is logged and does not fail registration. Verification does not gate access (UX still Pending). `/api/auth/me` includes `emailVerified`.
 
-- `POST /api/auth/register` → `201 { data: { message } }` for both new and already-registered emails (no account enumeration; a taken email gets an "account exists" mail with a reset link instead), no session; `400 VALIDATION_ERROR`. Email is stored trimmed and lowercased.
+- `POST /api/auth/register` → `201 { data: { message } }` for both new and already-registered emails (no account enumeration; a taken email gets an informational "account exists" mail linking to `/forgot-password` instead; it issues no token, so pending reset links stay valid), no session; `400 VALIDATION_ERROR`. Email is stored trimmed and lowercased.
 - `POST /api/auth/login` → `200 { data: PublicUser }` and replaces the sealed session; `401 INVALID_CREDENTIALS` with the same message for unknown email and wrong password. Login does not re-check the password policy.
 - `POST /api/auth/logout` → `204`, clears the cookie; `401` without a session.
 - `GET /api/auth/me` → `200 { data: PublicUser }`; `401` without a session or when the account no longer exists.

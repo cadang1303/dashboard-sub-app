@@ -138,6 +138,7 @@ export const subscriptions = sqliteTable(
       'subscriptions_status',
       sql`${table.status} IN ('ACTIVE', 'PAUSED', 'CANCELLED')`,
     ),
+    // Literal on purpose (DDL cannot take bound params); must equal shared/constants maxReminderDays, see migrations.test.ts.
     check(
       'subscriptions_reminder_days_range',
       sql`${table.reminderDays} >= 0 AND ${table.reminderDays} <= 90`,

@@ -12,8 +12,7 @@ const previewSize = 3
 const activitySize = 6
 
 /** Converted monthly cost of ACTIVE subscriptions grouped by free-text category. */
-async function categoryBreakdown(userId: string, currency: string, now: Date, fetcher?: Fetcher) {
-  const rows = listActiveSubscriptions(userId)
+async function categoryBreakdown(rows: ReturnType<typeof listActiveSubscriptions>, currency: string, now: Date, fetcher?: Fetcher) {
   const rates = await getRates(currency, rows.map((row) => row.currency), now, fetcher)
   const totals = new Map<string, Fraction>()
   for (const row of rows) {
@@ -54,18 +53,19 @@ function recentActivity(userId: string): DashboardSummaryDto['activity'] {
 
 export async function getDashboardSummary(userId: string, now = new Date(), fetcher?: Fetcher): Promise<DashboardSummaryDto> {
   const currency = db.select({ currency: users.defaultCurrency }).from(users).where(eq(users.id, userId)).get()!.currency
+  // shortcut: budget and upcoming still load their own rows (2 more queries); pass `subs` in if this shows up in profiling.
+  const subs = listActiveSubscriptions(userId)
   const [budget, { sections }, categories] = await Promise.all([
     getBudgetSummary(userId, now, fetcher),
     collectUpcoming(userId, now, fetcher),
-    categoryBreakdown(userId, currency, now, fetcher),
+    categoryBreakdown(subs, currency, now, fetcher),
   ])
-  const activeSubscriptions = listActiveSubscriptions(userId).length
   // Expired warranties are history, not upcoming work, so they stay out of the preview.
   const previewPool = [...sections.overdue, ...sections.dueToday, ...sections.upcoming, ...sections.warrantiesExpiring].sort(compareUpcoming)
 
   return {
     budget,
-    activeSubscriptions,
+    activeSubscriptions: subs.length,
     warrantiesExpiringSoon: sections.warrantiesExpiring.length,
     dueToday: sections.dueToday.map((ranked) => ranked.item),
     preview: previewPool.slice(0, previewSize).map((ranked) => ranked.item),

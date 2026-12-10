@@ -1,13 +1,14 @@
 import { and, asc, count, desc, eq, gte, isNotNull, isNull, lte, sql, type SQL } from 'drizzle-orm'
+import { restoreWindowDays } from '#shared/constants'
 import type { AuditEventDto, Paginated, SubscriptionDto } from '#shared/types/domain'
 import type { SubscriptionCreateInput, SubscriptionListQuery, SubscriptionPatchInput } from '#shared/schemas/subscriptions'
 import { db } from '../database'
 import { subscriptions } from '../database/schema'
-import { calculateRenewalDate, isRestoreEligible } from '../utils/date'
+import { calculateRenewalDate, isRestoreEligible, restorableUntil } from '../utils/date'
 import { minorUnitsToDecimalString } from '../utils/money'
 import { getLocalDateTimeAt } from '../utils/timezone'
 import { fail } from '../utils/errors'
-import { accountTimezone, assertNotFuture, audit as writeAudit, getHistory, restoreWindowMs, toMinor, type AuditAction, type Tx } from './records'
+import { accountTimezone, assertNotFuture, audit as writeAudit, getHistory, toMinor, type AuditAction, type Tx } from './records'
 
 type Row = typeof subscriptions.$inferSelect
 
@@ -28,9 +29,7 @@ export function toSubscriptionDto(row: Row, now = new Date()): SubscriptionDto {
     reminderDays: row.reminderDays,
     notes: row.notes,
     deletedAt: deletedAt?.toISOString() ?? null,
-    restorableUntil: deletedAt && isRestoreEligible(deletedAt, now)
-      ? new Date(deletedAt.getTime() + restoreWindowMs).toISOString()
-      : null,
+    restorableUntil: restorableUntil(deletedAt, now),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }
@@ -132,7 +131,9 @@ export function renewSubscription(userId: string, id: string, renewedAt: string 
   const timezone = current.timezone ?? accountTimezone(userId)
   assertNotFuture('renewedAt', renewedAt, timezone, now, 'Ngày gia hạn không được ở tương lai.')
   const base = renewedAt ?? getLocalDateTimeAt(now, timezone)
-  // shortcut: without startedAt there is no anchor, so a month-end clamp (31 → 28) sticks; store a billing day if that matters.
+  // shortcut: the anchor is startedAt's day, which is wrong without startedAt (a 31 → 28 clamp sticks), after an overdue
+  // renewal re-based the cycle, or when the user deliberately moved billing to a month end earlier than startedAt's day
+  // (treated as a clamp). Store a billing day column if any of these matters.
   const nextBillingDate = calculateRenewalDate(current.nextBillingDate, base, current.billingCycle, current.startedAt)
   const before = toSubscriptionDto(current, now)
 
@@ -161,7 +162,7 @@ export function deleteSubscription(userId: string, id: string, now = new Date())
 export function restoreSubscription(userId: string, id: string, now = new Date()): SubscriptionDto {
   const current = findOwned(userId, id)
   if (!current.deletedAt) fail(409, 'NOT_DELETED', 'Gói định kỳ chưa bị xóa.')
-  if (!isRestoreEligible(current.deletedAt, now)) fail(409, 'RESTORE_WINDOW_EXPIRED', 'Đã quá 7 ngày nên không thể khôi phục.')
+  if (!isRestoreEligible(current.deletedAt, now)) fail(409, 'RESTORE_WINDOW_EXPIRED', `Đã quá ${restoreWindowDays} ngày nên không thể khôi phục.`)
   const before = toSubscriptionDto(current, now)
   return db.transaction((tx) => {
     const row = tx.update(subscriptions).set({ deletedAt: null, updatedAt: now })

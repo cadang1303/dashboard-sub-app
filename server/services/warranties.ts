@@ -1,12 +1,13 @@
 import { and, asc, count, desc, eq, gte, isNotNull, isNull, lte, sql, type SQL } from 'drizzle-orm'
+import { restoreWindowDays } from '#shared/constants'
 import type { AuditEventDto, Paginated, WarrantyDto } from '#shared/types/domain'
 import type { WarrantyCreateInput, WarrantyListQuery, WarrantyPatchInput } from '#shared/schemas/warranties'
 import { db } from '../database'
 import { warranties } from '../database/schema'
-import { getWarrantyState, isRestoreEligible } from '../utils/date'
+import { getWarrantyState, isRestoreEligible, restorableUntil } from '../utils/date'
 import { minorUnitsToDecimalString } from '../utils/money'
 import { fail, invalidField } from '../utils/errors'
-import { accountTimezone, assertNotFuture, audit, getHistory, restoreWindowMs, toMinor, type AuditAction, type Tx } from './records'
+import { accountTimezone, assertNotFuture, audit, getHistory, toMinor, type AuditAction, type Tx } from './records'
 
 type Row = typeof warranties.$inferSelect
 
@@ -30,9 +31,7 @@ export function toWarrantyDto(row: Row, timezone: string, now = new Date()): War
     notes: row.notes,
     state: getWarrantyState(row.warrantyEndsAt, now, row.timezone ?? timezone),
     deletedAt: deletedAt?.toISOString() ?? null,
-    restorableUntil: deletedAt && isRestoreEligible(deletedAt, now)
-      ? new Date(deletedAt.getTime() + restoreWindowMs).toISOString()
-      : null,
+    restorableUntil: restorableUntil(deletedAt, now),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }
@@ -144,7 +143,7 @@ export function deleteWarranty(userId: string, id: string, now = new Date()): Wa
 export function restoreWarranty(userId: string, id: string, now = new Date()): WarrantyDto {
   const current = findOwned(userId, id)
   if (!current.deletedAt) fail(409, 'NOT_DELETED', 'Bảo hành chưa bị xóa.')
-  if (!isRestoreEligible(current.deletedAt, now)) fail(409, 'RESTORE_WINDOW_EXPIRED', 'Đã quá 7 ngày nên không thể khôi phục.')
+  if (!isRestoreEligible(current.deletedAt, now)) fail(409, 'RESTORE_WINDOW_EXPIRED', `Đã quá ${restoreWindowDays} ngày nên không thể khôi phục.`)
   const timezone = accountTimezone(userId)
   const before = toWarrantyDto(current, timezone, now)
   return db.transaction((tx) => write(tx, userId, id, 'RESTORE', before, { deletedAt: null }, timezone, now))

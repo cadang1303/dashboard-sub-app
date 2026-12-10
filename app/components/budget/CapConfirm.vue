@@ -32,7 +32,6 @@ async function notifyAfterSave() {
     if (data.status === 'OVER') {
       toast.add({ title: `Đã vượt hạn mức tháng ${formatMoney(data.overage!, data.currency)}`, color: 'warning' })
     }
-    await refreshNuxtData('budget-summary')
   } catch {
     // Feedback only; the save itself already succeeded.
   }

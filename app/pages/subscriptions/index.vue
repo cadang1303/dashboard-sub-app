@@ -69,24 +69,24 @@ function clearFilters() {
 </script>
 
 <template>
-  <section class="subscriptions-page" aria-labelledby="subscriptions-title">
-    <header class="page-header subscriptions-header">
-      <div class="subscriptions-title-wrap">
-        <span class="subscriptions-title-marker" aria-hidden="true" />
+  <section class="list-page" aria-labelledby="subscriptions-title">
+    <header class="page-header list-header">
+      <div class="list-title-wrap">
+        <span class="list-title-marker" aria-hidden="true" />
         <div>
           <p class="eyebrow">Quản lý định kỳ</p>
           <h1 id="subscriptions-title">Gói định kỳ</h1>
           <p class="subhead">Theo dõi số tiền, chu kỳ và ngày thanh toán tiếp theo.</p>
         </div>
       </div>
-      <div class="subscriptions-header-actions">
+      <div class="list-header-actions">
         <UButton to="/subscriptions/deleted" color="neutral" variant="ghost" icon="i-lucide-archive-restore">Đã xóa</UButton>
-        <UButton to="/subscriptions/new" class="add-subscription-button" icon="i-lucide-plus">Thêm gói định kỳ</UButton>
+        <UButton to="/subscriptions/new" class="add-record-button" icon="i-lucide-plus">Thêm gói định kỳ</UButton>
       </div>
     </header>
 
-    <section class="subscriptions-toolbar" aria-label="Tìm và lọc gói định kỳ">
-      <div class="subscription-search-field">
+    <section class="list-toolbar" aria-label="Tìm và lọc gói định kỳ">
+      <div class="search-field">
         <label for="subscription-search">Tìm theo tên dịch vụ</label>
         <UInput id="subscription-search" v-model="filters.search" type="search" icon="i-lucide-search" placeholder="Ví dụ: Mizu Music" />
       </div>
@@ -138,33 +138,33 @@ function clearFilters() {
       </fieldset>
     </section>
 
-    <div class="subscription-list-summary" role="status" aria-live="polite">
+    <div class="list-summary" role="status" aria-live="polite">
       <strong>{{ totalItems }}</strong>
       <span>gói định kỳ</span>
-      <span class="subscription-timezone">Ngày giờ hiển thị nguyên văn theo múi giờ bản ghi (mặc định {{ accountTimezone }}).</span>
+      <span class="list-timezone">Ngày giờ hiển thị nguyên văn theo múi giờ bản ghi (mặc định {{ accountTimezone }}).</span>
     </div>
 
-    <div v-if="error" class="subscription-empty-state" role="alert">
+    <div v-if="error" class="empty-state" role="alert">
       <h2>{{ error.statusCode === 400 ? 'Bộ lọc chưa hợp lệ' : 'Không tải được danh sách' }}</h2>
       <p>{{ error.statusCode === 400 ? 'Kiểm tra khoảng giá hoặc ngày rồi thử lại.' : 'Kiểm tra kết nối rồi thử lại.' }}</p>
       <UButton variant="outline" @click="() => refresh()">Thử lại</UButton>
     </div>
-    <p v-else-if="status === 'pending' && !data" class="subscription-empty-state" role="status">Đang tải…</p>
-    <div v-else-if="!rows.length && !hasFilters" class="subscription-empty-state">
+    <p v-else-if="status === 'pending' && !data" class="empty-state" role="status">Đang tải…</p>
+    <div v-else-if="!rows.length && !hasFilters" class="empty-state">
       <h2>Chưa có gói định kỳ</h2>
       <p>Thêm gói đầu tiên để theo dõi ngày thanh toán và chi phí.</p>
       <UButton to="/subscriptions/new">Thêm gói định kỳ</UButton>
     </div>
-    <div v-else-if="!rows.length" class="subscription-empty-state">
+    <div v-else-if="!rows.length" class="empty-state">
       <h2>Không tìm thấy gói phù hợp</h2>
       <p>Thử tên khác hoặc xóa bộ lọc để xem lại toàn bộ danh sách.</p>
       <UButton variant="outline" @click="clearFilters">Xóa bộ lọc</UButton>
     </div>
     <template v-else>
-      <div class="subscription-table-wrap">
-        <UTable :data="rows" :columns="columns" class="subscription-table">
+      <div class="record-table-wrap">
+        <UTable :data="rows" :columns="columns" class="record-table">
           <template #name-cell="{ row }">
-            <NuxtLink :to="`/subscriptions/${row.original.id}`" class="subscription-service-cell service-link">
+            <NuxtLink :to="`/subscriptions/${row.original.id}`" class="record-service-cell service-link">
               <span class="service-initial" aria-hidden="true">{{ row.original.name.slice(0, 1) }}</span>
               <span class="service-copy">
                 <strong>{{ row.original.name }}</strong>
@@ -174,15 +174,15 @@ function clearFilters() {
             </NuxtLink>
           </template>
           <template #amount-cell="{ row }">
-            <span class="subscription-amount">{{ formatMoney(row.original.amount, row.original.currency) }}</span>
-            <small class="subscription-cycle">{{ billingCycleLabels[row.original.billingCycle] }}</small>
+            <span class="record-amount">{{ formatMoney(row.original.amount, row.original.currency) }}</span>
+            <small class="record-cycle">{{ billingCycleLabels[row.original.billingCycle] }}</small>
           </template>
           <template #nextBillingDate-cell="{ row }">
-            <span class="subscription-next-date">
+            <span class="record-next-date">
               <span class="date-marker" aria-hidden="true" />
               <span>
                 {{ formatLocalDateTime(row.original.nextBillingDate) }}
-                <small class="subscription-next-timezone">{{ row.original.timezone || accountTimezone }}</small>
+                <small class="record-next-timezone">{{ row.original.timezone || accountTimezone }}</small>
               </span>
             </span>
           </template>
@@ -192,10 +192,10 @@ function clearFilters() {
         </UTable>
       </div>
 
-      <ul class="subscription-card-list" aria-label="Danh sách gói định kỳ">
+      <ul class="record-card-list" aria-label="Danh sách gói định kỳ">
         <li v-for="subscription in rows" :key="subscription.id">
-          <article class="subscription-card">
-            <div class="subscription-card-heading">
+          <article class="record-card">
+            <div class="record-card-heading">
               <span class="service-initial" aria-hidden="true">{{ subscription.name.slice(0, 1) }}</span>
               <NuxtLink :to="`/subscriptions/${subscription.id}`" class="service-copy service-link">
                 <h2>{{ subscription.name }}</h2>
@@ -204,18 +204,18 @@ function clearFilters() {
               </NuxtLink>
               <SubscriptionsStatusBadge :status="subscription.status" />
             </div>
-            <dl class="subscription-card-details">
+            <dl class="record-card-details">
               <div>
                 <dt>Số tiền · {{ billingCycleLabels[subscription.billingCycle] }}</dt>
                 <dd>{{ formatMoney(subscription.amount, subscription.currency) }}</dd>
               </div>
               <div>
                 <dt>Thanh toán tiếp theo</dt>
-                <dd class="subscription-next-date">
+                <dd class="record-next-date">
                   <span class="date-marker" aria-hidden="true" />
                   <span>
                     {{ formatLocalDateTime(subscription.nextBillingDate) }}
-                    <small class="subscription-next-timezone">{{ subscription.timezone || accountTimezone }}</small>
+                    <small class="record-next-timezone">{{ subscription.timezone || accountTimezone }}</small>
                   </span>
                 </dd>
               </div>
@@ -229,7 +229,7 @@ function clearFilters() {
         v-model:page="page"
         :total="totalItems"
         :items-per-page="data!.meta.limit"
-        class="subscription-pagination"
+        class="list-pagination"
       />
     </template>
   </section>

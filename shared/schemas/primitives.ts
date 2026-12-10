@@ -36,16 +36,6 @@ export const timeZoneSchema = z.string().min(1).refine((timeZone) => {
   }
 }, 'Use a valid IANA timezone')
 
-export const moneyValueSchema = z.object({
-  amount: positiveDecimalAmountSchema,
-  currency: currencyCodeSchema,
-})
-
-export const nonnegativeMoneyValueSchema = z.object({
-  amount: nonnegativeDecimalAmountSchema,
-  currency: currencyCodeSchema,
-})
-
 // shortcut: technical upper bounds only; exact product field limits are OQ-06, tighten when it closes.
 /** Optional free text: trimmed, '' and missing both become null. */
 export const optionalText = (max: number) =>

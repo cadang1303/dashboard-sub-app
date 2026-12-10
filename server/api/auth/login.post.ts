@@ -7,7 +7,7 @@ export default defineEventHandler(async (event) => {
   // Hash anyway for unknown emails so response time does not reveal which accounts exist.
   const valid = user ? await verifyPassword(user.passwordHash, password) : (await hashPassword(password), false)
   if (!user || !valid) {
-    throw createError({ statusCode: 401, message: 'Email hoặc mật khẩu không đúng.', data: { code: 'INVALID_CREDENTIALS' } })
+    fail(401, 'INVALID_CREDENTIALS', 'Email hoặc mật khẩu không đúng.')
   }
   // Replace, not merge, so no data from a previous session survives login.
   await replaceUserSession(event, { user: { id: user.id, email: user.email }, secure: { sessionVersion: user.sessionVersion } })

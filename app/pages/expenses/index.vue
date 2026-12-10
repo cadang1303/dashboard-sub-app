@@ -16,24 +16,24 @@ const items = computed(() => data.value?.data ?? [])
 </script>
 
 <template>
-  <section class="subscriptions-page" aria-labelledby="expenses-title">
-    <header class="page-header subscriptions-header">
-      <div class="subscriptions-title-wrap">
-        <span class="subscriptions-title-marker" aria-hidden="true" />
+  <section class="list-page" aria-labelledby="expenses-title">
+    <header class="page-header list-header">
+      <div class="list-title-wrap">
+        <span class="list-title-marker" aria-hidden="true" />
         <div>
           <p class="eyebrow">Ngân sách tháng</p>
           <h1 id="expenses-title">Chi tiêu</h1>
           <p class="subhead">Khoản chi một lần, tính vào hạn mức của tháng có ngày chi.</p>
         </div>
       </div>
-      <div class="subscriptions-header-actions">
+      <div class="list-header-actions">
         <UButton to="/expenses/deleted" color="neutral" variant="ghost" icon="i-lucide-archive-restore">Đã xóa</UButton>
-        <UButton to="/expenses/new" icon="i-lucide-plus">Thêm khoản chi</UButton>
+        <UButton to="/expenses/new" class="add-record-button" icon="i-lucide-plus">Thêm khoản chi</UButton>
       </div>
     </header>
 
-    <section class="subscriptions-toolbar warranty-toolbar" aria-label="Tìm và lọc khoản chi">
-      <div class="subscription-search-field">
+    <section class="list-toolbar compact-toolbar" aria-label="Tìm và lọc khoản chi">
+      <div class="search-field">
         <label for="expense-search">Tìm theo tên</label>
         <UInput id="expense-search" v-model="search" type="search" icon="i-lucide-search" placeholder="Ví dụ: Sửa xe" />
       </div>

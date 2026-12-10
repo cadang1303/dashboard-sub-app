@@ -81,6 +81,9 @@ describe('exchange rates', () => {
     expect((await fx.getRates('GBP', ['USD'], day(2), feed(12.5))).get('USD')).toMatchObject({ rate: '1.25', observedAt: now })
     fx.resetProviderBackoff()
     expect((await fx.getRates('GBP', ['USD'], day(3), feed(1.3))).get('USD')).toMatchObject({ rate: '1.3', observedAt: day(3) })
+    // Downward too; the bound is relative change (|new/old - 1| > 0.5), i.e. accepts ×0.5…×1.5.
+    fx.resetProviderBackoff()
+    expect((await fx.getRates('GBP', ['USD'], day(4), feed(0.6))).get('USD')).toMatchObject({ rate: '1.3', observedAt: day(3) })
   })
 
   it('returns no rate for a currency that never had one', async () => {

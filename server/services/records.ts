@@ -10,7 +10,6 @@ export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 export type AuditAction = AuditEventDto['action']
 export type EntityType = 'SUBSCRIPTION' | 'WARRANTY' | 'EXPENSE'
 
-export const restoreWindowMs = 7 * 24 * 60 * 60 * 1000
 
 export function toMinor(amount: string, currency: string, path = 'amount'): bigint {
   try {

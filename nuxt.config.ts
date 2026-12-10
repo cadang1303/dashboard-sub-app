@@ -7,7 +7,15 @@ export default defineNuxtConfig({
   },
   routeRules: {
     '/**': {
-      headers: { 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' }
+      headers: {
+        'X-Frame-Options': 'DENY',
+        'Referrer-Policy': 'no-referrer',
+        'X-Content-Type-Options': 'nosniff',
+        // shortcut: no script-src yet (Nuxt inline payload needs a nonce/hash setup); add one when the CSP is tightened.
+        'Content-Security-Policy': "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+        // Production builds only, so local http dev is never pinned to https.
+        ...(process.env.NODE_ENV === 'production' ? { 'Strict-Transport-Security': 'max-age=31536000' } : {})
+      }
     }
   },
   vite: {

@@ -142,6 +142,13 @@ describe('renew', () => {
     expect(statusOf(() => svc.renewSubscription(owner, sub.id, '2025-03-21T09:00:00', now))).toBe(400)
   })
 
+  it('judges "future" in the record timezone and accepts exactly now', () => {
+    // now is 10:00 UTC (17:00 in the account timezone): 16:30 is past for the account but future for a UTC record.
+    const sub = create(owner, { timezone: 'UTC', nextBillingDate: '2025-04-01T09:00:00' })
+    expect(statusOf(() => svc.renewSubscription(owner, sub.id, '2025-03-20T16:30:00', now))).toBe(400)
+    expect(svc.renewSubscription(owner, sub.id, '2025-03-20T10:00:00', now).nextBillingDate).toBe('2025-05-01T09:00:00')
+  })
+
   it('only renews ACTIVE subscriptions', () => {
     for (const status of ['CANCELLED', 'PAUSED']) {
       const sub = create(owner, { status })

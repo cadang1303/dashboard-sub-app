@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tokenTtlMinutes } from '#shared/constants'
 import { forgotPasswordSchema } from '#shared/schemas/auth'
 
 definePageMeta({ layout: 'auth' })
@@ -27,7 +28,7 @@ async function submit() {
   <h1 class="auth-title">Quên mật khẩu</h1>
   <div v-if="sentMessage" class="auth-form">
     <UAlert color="success" variant="subtle" :title="sentMessage" role="status" />
-    <p class="auth-message">Liên kết có hiệu lực trong 15 phút. Kiểm tra cả thư mục spam.</p>
+    <p class="auth-message">Liên kết có hiệu lực trong {{ tokenTtlMinutes }} phút. Kiểm tra cả thư mục spam.</p>
   </div>
   <UForm v-else :schema="forgotPasswordSchema" :state="state" class="auth-form" @submit="submit">
     <UAlert v-if="errorMessage" color="error" variant="subtle" :title="errorMessage" role="alert" />

@@ -23,5 +23,5 @@ export function appUrl(event: H3Event): string {
   const configured = process.env.APP_URL?.replace(/\/+$/, '')
   if (configured) return configured
   if (import.meta.dev) return getRequestURL(event).origin
-  throw createError({ statusCode: 500, message: 'APP_URL is not configured', data: { code: 'APP_URL_MISSING' } })
+  return fail(500, 'APP_URL_MISSING', 'APP_URL is not configured')
 }

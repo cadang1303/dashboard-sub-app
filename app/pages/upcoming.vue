@@ -47,12 +47,12 @@ async function renew() {
       </div>
     </header>
 
-    <div v-if="error" class="subscription-empty-state" role="alert">
+    <div v-if="error" class="empty-state" role="alert">
       <h2>Không tải được danh sách</h2>
       <UButton variant="outline" @click="() => refresh()">Thử lại</UButton>
     </div>
-    <p v-else-if="status === 'pending' && !data" class="subscription-empty-state" role="status">Đang tải…</p>
-    <div v-else-if="isEmpty" class="subscription-empty-state">
+    <p v-else-if="status === 'pending' && !data" class="empty-state" role="status">Đang tải…</p>
+    <div v-else-if="isEmpty" class="empty-state">
       <h2>Không có mục nào cần chú ý</h2>
       <p>Không có gói quá hạn, đến hạn hay bảo hành sắp hết.</p>
     </div>

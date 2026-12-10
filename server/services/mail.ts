@@ -1,4 +1,5 @@
 import { Resend } from 'resend'
+import { tokenTtlMinutes } from '#shared/constants'
 
 export interface MailMessage {
   to: string
@@ -24,10 +25,21 @@ export const sendMail: Mailer = async (message) => {
   if (error) throw new Error(`Resend ${error.name}: ${error.message}`)
 }
 
+const tokenNote = `Liên kết có hiệu lực trong ${tokenTtlMinutes} phút và chỉ dùng được một lần. Nếu bạn không yêu cầu, hãy bỏ qua email này.`
+
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
-export function linkEmail(to: string, subject: string, intro: string, action: string, url: string, idempotencyKey: string): MailMessage {
-  const note = 'Liên kết có hiệu lực trong 15 phút và chỉ dùng được một lần. Nếu bạn không yêu cầu, hãy bỏ qua email này.'
+export interface LinkEmailContent {
+  subject: string
+  intro: string
+  action: string
+  url: string
+  idempotencyKey: string
+  /** Defaults to the single-use token note. */
+  note?: string
+}
+
+export function linkEmail(to: string, { subject, intro, action, url, idempotencyKey, note = tokenNote }: LinkEmailContent): MailMessage {
   return {
     to,
     subject,

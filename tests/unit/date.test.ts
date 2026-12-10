@@ -6,6 +6,7 @@ import {
   getWarrantyState,
   isRestoreEligible,
   parseLocalDateTime,
+  restorableUntil,
 } from '../../server/utils/date'
 
 const HCM = 'Asia/Ho_Chi_Minh'
@@ -47,6 +48,13 @@ describe('calculateRenewalDate', () => {
     // due day moved by the user (10th, not month end): keep it
     expect(calculateRenewalDate('2025-03-10T08:00:00', '2025-03-01T00:00:00', 'MONTHLY', '2025-01-31T08:00:00'))
       .toBe('2025-04-10T08:00:00')
+  })
+
+  it('restores a leap-day start on yearly renewals only when the year has Feb 29', () => {
+    expect(calculateRenewalDate('2027-02-28T08:00:00', '2027-02-01T00:00:00', 'YEARLY', '2024-02-29T08:00:00'))
+      .toBe('2028-02-29T08:00:00')
+    expect(calculateRenewalDate('2025-02-28T08:00:00', '2025-02-01T00:00:00', 'YEARLY', '2024-02-29T08:00:00'))
+      .toBe('2026-02-28T08:00:00')
   })
 
   it('advances from the renewal time when renewed late', () => {
@@ -95,5 +103,16 @@ describe('isRestoreEligible', () => {
     expect(isRestoreEligible(deletedAt, deletedAt + sevenDays + 1)).toBe(false)
     expect(isRestoreEligible(deletedAt, deletedAt - 1)).toBe(false)
     expect(isRestoreEligible(Number.NaN, deletedAt)).toBe(false)
+  })
+})
+
+describe('restorableUntil', () => {
+  const deletedAt = new Date(Date.UTC(2025, 0, 1))
+  const deadline = new Date(deletedAt.getTime() + 7 * 24 * 60 * 60 * 1000)
+
+  it('returns the deadline inside the window and null outside it', () => {
+    expect(restorableUntil(null, deletedAt)).toBeNull()
+    expect(restorableUntil(deletedAt, deadline)).toBe(deadline.toISOString())
+    expect(restorableUntil(deletedAt, new Date(deadline.getTime() + 1))).toBeNull()
   })
 })

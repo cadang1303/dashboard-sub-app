@@ -1,12 +1,13 @@
 import { and, count, desc, eq, isNotNull, isNull, sql, type SQL } from 'drizzle-orm'
+import { restoreWindowDays } from '#shared/constants'
 import type { AuditEventDto, ExpenseDto, Paginated } from '#shared/types/domain'
 import type { ExpenseCreateInput, ExpenseListQuery, ExpensePatchInput } from '#shared/schemas/expenses'
 import { db } from '../database'
 import { expenses } from '../database/schema'
-import { isRestoreEligible } from '../utils/date'
+import { isRestoreEligible, restorableUntil } from '../utils/date'
 import { minorUnitsToDecimalString } from '../utils/money'
 import { fail } from '../utils/errors'
-import { accountTimezone, assertNotFuture, audit, getHistory, restoreWindowMs, toMinor, type AuditAction, type Tx } from './records'
+import { accountTimezone, assertNotFuture, audit, getHistory, toMinor, type AuditAction, type Tx } from './records'
 
 type Row = typeof expenses.$inferSelect
 
@@ -21,9 +22,7 @@ export function toExpenseDto(row: Row, now = new Date()): ExpenseDto {
     timezone: row.timezone,
     notes: row.notes,
     deletedAt: deletedAt?.toISOString() ?? null,
-    restorableUntil: deletedAt && isRestoreEligible(deletedAt, now)
-      ? new Date(deletedAt.getTime() + restoreWindowMs).toISOString()
-      : null,
+    restorableUntil: restorableUntil(deletedAt, now),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }
@@ -104,7 +103,7 @@ export function deleteExpense(userId: string, id: string, now = new Date()): Exp
 export function restoreExpense(userId: string, id: string, now = new Date()): ExpenseDto {
   const current = findOwned(userId, id)
   if (!current.deletedAt) fail(409, 'NOT_DELETED', 'Khoản chi chưa bị xóa.')
-  if (!isRestoreEligible(current.deletedAt, now)) fail(409, 'RESTORE_WINDOW_EXPIRED', 'Đã quá 7 ngày nên không thể khôi phục.')
+  if (!isRestoreEligible(current.deletedAt, now)) fail(409, 'RESTORE_WINDOW_EXPIRED', `Đã quá ${restoreWindowDays} ngày nên không thể khôi phục.`)
   return db.transaction((tx) => write(tx, userId, id, 'RESTORE', toExpenseDto(current, now), { deletedAt: null }, now))
 }
 

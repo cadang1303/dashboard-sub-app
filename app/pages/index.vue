@@ -28,15 +28,15 @@ const entityPaths: Record<string, string> = { SUBSCRIPTION: '/subscriptions', WA
         <h1 id="dashboard-title">Tình hình định kỳ</h1>
         <p class="subhead">Chi phí tháng, hạn mức và những mốc sắp tới.</p>
       </div>
-      <UButton to="/subscriptions/new" color="primary" icon="i-lucide-plus" class="add-subscription-button">Thêm gói định kỳ</UButton>
+      <UButton to="/subscriptions/new" color="primary" icon="i-lucide-plus" class="add-record-button">Thêm gói định kỳ</UButton>
     </header>
 
-    <div v-if="error" class="subscription-empty-state" role="alert">
+    <div v-if="error" class="empty-state" role="alert">
       <h2>Không tải được tổng quan</h2>
       <p>Kiểm tra kết nối rồi thử lại.</p>
       <UButton variant="outline" @click="() => refresh()">Thử lại</UButton>
     </div>
-    <p v-else-if="status === 'pending' && !summary" class="subscription-empty-state" role="status">Đang tải…</p>
+    <p v-else-if="status === 'pending' && !summary" class="empty-state" role="status">Đang tải…</p>
 
     <template v-else-if="summary && budget">
       <NotificationsReminderList />
@@ -94,10 +94,10 @@ const entityPaths: Record<string, string> = { SUBSCRIPTION: '/subscriptions', WA
         </div>
       </section>
 
-      <div v-if="isEmpty" class="subscription-empty-state">
+      <div v-if="isEmpty" class="empty-state">
         <h2>Bắt đầu theo dõi</h2>
         <p>Thêm gói định kỳ hoặc bảo hành để thấy chi phí và các mốc sắp tới.</p>
-        <div class="subscriptions-header-actions">
+        <div class="list-header-actions">
           <UButton to="/subscriptions/new" icon="i-lucide-plus">Thêm gói định kỳ</UButton>
           <UButton to="/warranties/new" color="neutral" variant="outline" icon="i-lucide-shield-check">Thêm bảo hành</UButton>
         </div>

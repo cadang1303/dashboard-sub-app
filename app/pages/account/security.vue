@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { z } from 'zod'
+import { tokenTtlMinutes } from '#shared/constants'
 import { passwordSchema } from '#shared/schemas/auth'
 
 definePageMeta({ layout: 'dashboard' })
@@ -64,7 +65,7 @@ async function changePassword() {
         <div>
           <h2 id="verify-title">Xác minh email</h2>
           <p v-if="me?.data.emailVerified">Email đã được xác minh.</p>
-          <p v-else>Email chưa được xác minh. Liên kết xác minh có hiệu lực 15 phút.</p>
+          <p v-else>Email chưa được xác minh. Liên kết xác minh có hiệu lực {{ tokenTtlMinutes }} phút.</p>
         </div>
       </div>
       <UButton v-if="me && !me.data.emailVerified" variant="outline" icon="i-lucide-mail" :loading="resending" @click="resend">Gửi lại email xác minh</UButton>

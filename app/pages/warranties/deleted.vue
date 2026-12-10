@@ -12,7 +12,6 @@ useHead({ title: 'Bảo hành đã xóa · MyRenewals' })
     title="Bảo hành đã xóa"
     back-label="Quay lại bảo hành"
     empty-text="Không có bảo hành nào đã xóa."
-  >
-    <template #detail="{ item }">{{ `Hết bảo hành ${formatLocalDateTime((item as WarrantyDto).warrantyEndsAt)} · ` }}</template>
-  </RecordsDeletedList>
+    :detail="(item: WarrantyDto) => `Hết bảo hành ${formatLocalDateTime(item.warrantyEndsAt)}`"
+  />
 </template>

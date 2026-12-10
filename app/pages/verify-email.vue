@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tokenTtlMinutes } from '#shared/constants'
+
 definePageMeta({ layout: 'auth' })
 useHead({ title: 'Xác minh email · MyRenewals' })
 
@@ -26,7 +28,7 @@ async function verify() {
       <UButton to="/" block>Tiếp tục</UButton>
     </template>
     <template v-else-if="state === 'invalid'">
-      <UAlert color="warning" variant="subtle" title="Liên kết không hợp lệ hoặc đã hết hạn (15 phút)." role="alert" />
+      <UAlert color="warning" variant="subtle" :title="`Liên kết không hợp lệ hoặc đã hết hạn (${tokenTtlMinutes} phút).`" role="alert" />
       <p class="auth-message">Đăng nhập rồi gửi lại email xác minh ở mục Bảo mật tài khoản.</p>
       <UButton to="/account/security" block variant="outline">Gửi lại email xác minh</UButton>
     </template>

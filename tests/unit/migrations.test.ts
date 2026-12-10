@@ -2,6 +2,7 @@ import Database from 'better-sqlite3'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { maxReminderDays } from '#shared/constants'
 
 const dir = join(__dirname, '../../drizzle')
 const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()
@@ -36,6 +37,12 @@ describe('migrations', () => {
     for (const t of ['users', 'subscriptions', 'warranties', 'audit_events', 'auth_tokens', 'fx_rates', 'expenses']) {
       expect(tableSql(db, t)).toBeTruthy()
     }
+    db.close()
+  })
+
+  it('caps reminder_days at the same value the app validates against', () => {
+    const db = openAt(files.map((f) => f.slice(0, 4)))
+    expect(tableSql(db, 'subscriptions')).toContain(`<= ${maxReminderDays}`)
     db.close()
   })
 

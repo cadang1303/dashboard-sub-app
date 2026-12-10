@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm'
+import { tokenTtlMinutes } from '#shared/constants'
 import { db } from '../database'
 import { authTokens, users } from '../database/schema'
 import { findUserByEmail, findUserById } from './auth'
@@ -8,7 +9,7 @@ import { fail } from '../utils/errors'
 
 type TokenType = (typeof authTokens.$inferSelect)['type']
 
-export const tokenTtlMs = 15 * 60 * 1000
+export const tokenTtlMs = tokenTtlMinutes * 60 * 1000
 /** Minimum gap between emails of one type to one account, so the public forms cannot be used to flood an inbox. */
 export const resendCooldownMs = 60 * 1000
 
@@ -48,8 +49,13 @@ export async function sendVerificationEmail(userId: string, appUrl: string, now 
   if (!user || user.emailVerifiedAt) return false
   const token = issueToken(user.id, 'EMAIL_VERIFICATION', now)
   if (!token) return false
-  await mailer(linkEmail(user.email, 'Xác minh email MyRenewals', 'Xác nhận địa chỉ email cho tài khoản MyRenewals của bạn.',
-    'Xác minh email', link(appUrl, '/verify-email', token), `verify-${hashToken(token)}`))
+  await mailer(linkEmail(user.email, {
+    subject: 'Xác minh email MyRenewals',
+    intro: 'Xác nhận địa chỉ email cho tài khoản MyRenewals của bạn.',
+    action: 'Xác minh email',
+    url: link(appUrl, '/verify-email', token),
+    idempotencyKey: `verify-${hashToken(token)}`,
+  }))
   return true
 }
 
@@ -58,22 +64,50 @@ export function verifyEmail(token: string, now = new Date()) {
   db.update(users).set({ emailVerifiedAt: now, updatedAt: now }).where(and(eq(users.id, userId), isNull(users.emailVerifiedAt))).run()
 }
 
-async function sendResetLink(email: string, appUrl: string, intro: string, now: Date, mailer: Mailer): Promise<void> {
+/** Always resolves the same way for unknown emails, so the response never reveals whether an account exists. */
+export async function requestPasswordReset(email: string, appUrl: string, now = new Date(), mailer: Mailer = sendMail): Promise<void> {
   const user = findUserByEmail(email)
   const token = user && issueToken(user.id, 'PASSWORD_RESET', now)
   if (!user || !token) return
-  await mailer(linkEmail(user.email, 'Đặt lại mật khẩu MyRenewals', intro,
-    'Đặt lại mật khẩu', link(appUrl, '/reset-password', token), `reset-${hashToken(token)}`))
+  await mailer(linkEmail(user.email, {
+    subject: 'Đặt lại mật khẩu MyRenewals',
+    intro: 'Có yêu cầu đặt lại mật khẩu cho tài khoản MyRenewals của bạn.',
+    action: 'Đặt lại mật khẩu',
+    url: link(appUrl, '/reset-password', token),
+    idempotencyKey: `reset-${hashToken(token)}`,
+  }))
 }
 
-/** Always resolves the same way for unknown emails, so the response never reveals whether an account exists. */
-export async function requestPasswordReset(email: string, appUrl: string, now = new Date(), mailer: Mailer = sendMail): Promise<void> {
-  await sendResetLink(email, appUrl, 'Có yêu cầu đặt lại mật khẩu cho tài khoản MyRenewals của bạn.', now, mailer)
-}
+// shortcut: per-process memory, so the cooldown resets on restart and is not shared across instances; move to the DB if the app scales out.
+const lastExistsNotice = new Map<string, number>()
 
-/** Register on a taken email: tell the owner by mail instead of telling the caller (shares the reset cooldown). */
+/**
+ * Register on a taken email: tell the owner by mail instead of telling the caller. Informational only: it issues no
+ * token, so a stranger registering someone's email cannot cancel their pending reset link or block a new one.
+ */
 export async function notifyExistingAccount(email: string, appUrl: string, now = new Date(), mailer: Mailer = sendMail): Promise<void> {
-  await sendResetLink(email, appUrl, 'Có người vừa đăng ký MyRenewals bằng email này nhưng bạn đã có tài khoản. Nếu quên mật khẩu, bạn có thể đặt lại.', now, mailer)
+  const user = findUserByEmail(email)
+  if (!user) return
+  const nowMs = now.getTime()
+  const last = lastExistsNotice.get(user.id)
+  if (last !== undefined && nowMs - last < resendCooldownMs) return
+  // Drop expired entries so the map holds only accounts noticed within the last cooldown window.
+  for (const [id, at] of lastExistsNotice) if (nowMs - at >= resendCooldownMs) lastExistsNotice.delete(id)
+  // Set before the await so concurrent registers send once; cleared on failure so a retry can send.
+  lastExistsNotice.set(user.id, nowMs)
+  try {
+    await mailer(linkEmail(user.email, {
+      subject: 'Email này đã có tài khoản MyRenewals',
+      intro: 'Có người vừa đăng ký MyRenewals bằng email này nhưng bạn đã có tài khoản. Nếu quên mật khẩu, bạn có thể yêu cầu đặt lại.',
+      action: 'Quên mật khẩu',
+      url: `${appUrl}/forgot-password`,
+      idempotencyKey: `exists-${user.id}-${Math.floor(nowMs / resendCooldownMs)}`,
+      note: 'Nếu bạn không đăng ký, hãy bỏ qua email này; tài khoản của bạn không thay đổi.',
+    }))
+  } catch (error) {
+    lastExistsNotice.delete(user.id)
+    throw error
+  }
 }
 
 /** Per product spec, reset does not revoke other sessions; only change-password does. */

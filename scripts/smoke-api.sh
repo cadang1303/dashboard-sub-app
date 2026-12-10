@@ -7,7 +7,8 @@ cd "$(dirname "$0")/.."
 PORT=${1:-3998}
 B=http://localhost:$PORT
 TMP=$(mktemp -d)
-export DATABASE_PATH=$TMP/smoke.db NUXT_APP_SECRET=$(openssl rand -base64 32) PORT
+export DATABASE_PATH=$TMP/smoke.db NUXT_APP_SECRET=$(openssl rand -base64 32) PORT APP_URL=$B
+unset RESEND_API_KEY MAIL_FROM  # never send real mail from smoke
 FAILS=0
 PID=
 
@@ -62,11 +63,13 @@ W=$(id)
 grep -q '"state":"EXPIRED"' "$TMP/body" && echo 'ok   warranty state EXPIRED' || { echo 'FAIL warranty state'; FAILS=$((FAILS + 1)); }
 check 'warranty delete' 200 -H "$A" -X DELETE "$B/api/warranties/$W"
 check 'warranty restore' 200 -H "$A" -X POST "$B/api/warranties/$W/restore"
+check 'warranty owner sees it' 200 -H "$A" "$B/api/warranties/$W"
 check 'warranty other owner 404' 404 -H "$O" -X DELETE "$B/api/warranties/$W"
 
 check 'expense create' 201 -H "$A" -d '{"name":"Smoke expense","amount":"5000","currency":"VND","spentAt":"2025-01-01T00:00:00"}' "$B/api/expenses"
 E=$(id)
 check 'expense patch' 200 -H "$A" -X PATCH -d '{"name":"Smoke expense 2"}' "$B/api/expenses/$E"
+check 'expense owner sees it' 200 -H "$A" "$B/api/expenses/$E"
 check 'expense other owner 404' 404 -H "$O" "$B/api/expenses/$E"
 check 'expense delete' 200 -H "$A" -X DELETE "$B/api/expenses/$E"
 check 'expense restore' 200 -H "$A" -X POST "$B/api/expenses/$E/restore"
@@ -84,6 +87,13 @@ grep -q '"totalItems":0' "$TMP/body" && echo 'ok   other owner list empty' || { 
 # Persistence: restart the server on the same database file; the sealed session must survive too.
 stop; start
 check 'persisted after restart' 200 -H "$A" "$B/api/subscriptions/$S"
+
+# A production build without APP_URL must refuse email routes up front (500) and create no account.
+stop; APP_URL= start
+check 'register without APP_URL' 500 -d '{"email":"smoke-nourl@example.test","password":"Abcdefg1"}' "$B/api/auth/register"
+grep -q 'APP_URL_MISSING' "$TMP/body" && echo 'ok   code APP_URL_MISSING' || { echo 'FAIL code APP_URL_MISSING'; FAILS=$((FAILS + 1)); }
+check 'no account created without APP_URL' 401 -d '{"email":"smoke-nourl@example.test","password":"Abcdefg1"}' "$B/api/auth/login"
+stop; start
 check 'logout' 204 -H "$A" -X POST "$B/api/auth/logout"
 
 # Changing the password revokes every session of that account, including the caller's.
@@ -93,7 +103,18 @@ check 'change password' 204 -H "$C1" -d '{"currentPassword":"Abcdefg1","newPassw
 check 'caller session revoked' 401 -H "$C1" "$B/api/auth/me"
 check 'other session revoked' 401 -H "$C2" "$B/api/auth/me"
 
-curl -s -D - -o /dev/null "$B/login" | grep -qi '^x-frame-options: DENY' && echo 'ok   security headers' || { echo 'FAIL security headers'; FAILS=$((FAILS + 1)); }
+# Security headers on a page and on an API error response.
+for u in /login /api/auth/me; do
+  h=$(curl -s -D - -o /dev/null "$B$u")
+  for want in '^x-frame-options: DENY' '^referrer-policy: no-referrer' '^x-content-type-options: nosniff' "^content-security-policy: .*frame-ancestors 'none'" '^strict-transport-security: max-age=31536000'; do
+    printf '%s' "$h" | tr -d '\r' | grep -qi "$want" && echo "ok   header $u ${want#^}" || { echo "FAIL header $u ${want#^}"; FAILS=$((FAILS + 1)); }
+  done
+done
+# object-src only on pages: Nitro's JSON error responses carry their own stricter CSP (script-src 'none').
+curl -s -D - -o /dev/null "$B/login" | grep -qi "^content-security-policy: .*object-src 'none'" && echo "ok   header /login object-src 'none'" || { echo 'FAIL header /login object-src'; FAILS=$((FAILS + 1)); }
+# Session lifetime (runtimeConfig.session.maxAge = 30 days) reaches the cookie.
+curl -s -D - -o /dev/null -H 'content-type: application/json' -d '{"email":"smoke-a@example.test","password":"Abcdefg1"}' "$B/api/auth/login" \
+  | grep -i '^set-cookie: nuxt-auth-session=' | grep -qi 'Max-Age=2592000' && echo 'ok   session Max-Age 30 days' || { echo 'FAIL session Max-Age'; FAILS=$((FAILS + 1)); }
 
 echo "failures: $FAILS"
 exit $((FAILS > 0))

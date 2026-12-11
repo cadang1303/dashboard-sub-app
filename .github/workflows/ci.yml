@@ -2,79 +2,39 @@ name: CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.number }}
+  group: ci-pr-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
   checks:
+    name: Validate
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
-      - run: npm ci
-      - run: npm run check
-      - run: npm run build
-      - run: npm run smoke:api # starts its own postgres:17 container
+    timeout-minutes: 20
 
-  preview:
-    needs: checks
-    # Fork and Dependabot PRs get no Actions secrets.
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: write
-    env:
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
-      - run: npm ci && npm i -g vercel@69
-      - id: branch
-        uses: neondatabase/create-branch-action@fb620d43d4c565abaf088b848a4e28e5c4ea4d9c # v6
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          project_id: ${{ vars.NEON_PROJECT_ID }}
-          api_key: ${{ secrets.NEON_API_KEY }}
-          branch_name: preview/pr-${{ github.event.number }}
-          # Schema only: unmerged PR code never sees production users' data.
-          branch_type: schema-only
-      # Through env, not ${{ }} in the script, so the values never appear in the step's printed script.
-      - name: Mask branch credentials
-        run: |
-          echo "::add-mask::$PASSWORD"
-          echo "::add-mask::$URL"
-          echo "::add-mask::$URL_POOLED"
-        env:
-          PASSWORD: ${{ steps.branch.outputs.password }}
-          URL: ${{ steps.branch.outputs.db_url }}
-          URL_POOLED: ${{ steps.branch.outputs.db_url_pooled }}
-      - name: Migrate preview branch
-        run: npm run db:migrate
-        env:
-          DATABASE_URL_UNPOOLED: ${{ steps.branch.outputs.db_url }}
-      - name: Deploy preview
-        id: deploy
-        run: |
-          vercel pull --yes --environment=preview --token="$VERCEL_TOKEN"
-          vercel build --token="$VERCEL_TOKEN"
-          url=$(vercel deploy --prebuilt --token="$VERCEL_TOKEN" --env DATABASE_URL="$DATABASE_URL")
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          DATABASE_URL: ${{ steps.branch.outputs.db_url_pooled }}
-      - name: Comment preview URL
-        run: |
-          gh pr comment "$PR" --edit-last --create-if-none --body "Preview: $URL (Neon branch preview/pr-$PR)"
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.number }}
-          URL: ${{ steps.deploy.outputs.url }}
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check
+        run: npm run check
+
+      - name: Build
+        run: npm run build
+
+      - name: API smoke test
+        run: npm run smoke:api

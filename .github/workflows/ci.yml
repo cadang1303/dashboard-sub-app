@@ -41,5 +41,14 @@ jobs:
         env:
           NITRO_PRESET: node-server
 
+      - name: Verify Node server output
+        run: |
+          echo "Checking Nitro output..."
+          test -f .output/server/index.mjs || {
+            echo "Missing .output/server/index.mjs"
+            find .output -maxdepth 3 -type f | head -100
+            exit 1
+          }
+
       - name: API smoke test
         run: npm run smoke:api

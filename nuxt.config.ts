@@ -1,4 +1,5 @@
 export default defineNuxtConfig({
+  ssr: true,
   modules: ['@nuxt/ui', 'nuxt-auth-utils'],
   colorMode: {
     preference: 'system',
@@ -11,7 +12,9 @@ export default defineNuxtConfig({
     session: { maxAge: 60 * 60 * 24 * 30 }
   },
   // Nitro's esbuild defaults to es2019, which lacks the BigInt literals (10n) used for money math.
-  nitro: { esbuild: { options: { target: 'es2022' } } },
+  nitro: { 
+    preset: 'vercel',
+    esbuild: { options: { target: 'es2022' } } },
   routeRules: {
     '/**': {
       headers: {

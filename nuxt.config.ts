@@ -13,7 +13,7 @@ export default defineNuxtConfig({
   },
   // Nitro's esbuild defaults to es2019, which lacks the BigInt literals (10n) used for money math.
   nitro: { 
-    preset: 'vercel',
+    preset: process.env.NITRO_PRESET || 'vercel',
     esbuild: { options: { target: 'es2022' } } },
   routeRules: {
     '/**': {

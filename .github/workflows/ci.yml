@@ -36,5 +36,10 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Build for API smoke test
+        run: npm run build
+        env:
+          NITRO_PRESET: node-server
+
       - name: API smoke test
         run: npm run smoke:api

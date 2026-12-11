@@ -4,7 +4,7 @@
 
 Product rules follow `docs/01-product/`. Reminder provider/scheduler/deployment and password-change session-revocation mechanics remain open; this document does not select them. Schema foundations implement account and record timezones, soft deletion, audit history, one-use auth tokens, and last-good FX-rate storage without choosing OQ-dependent behavior.
 
-Use one Nuxt fullstack application. Nuxt renders the responsive UI and Nitro provides same-origin REST API handlers. Drizzle accesses a local SQLite database. There is no separate NestJS service in the MVP.
+Use one Nuxt fullstack application. Nuxt renders the responsive UI and Nitro provides same-origin REST API handlers. Drizzle accesses PostgreSQL (Neon in production). There is no separate NestJS service in the MVP.
 
 ```mermaid
 flowchart TD
@@ -16,7 +16,7 @@ flowchart TD
   A --> V[Zod validation]
   V --> S[Server services / business logic]
   S --> D[Drizzle ORM]
-  D --> DB[(SQLite file)]
+  D --> DB[(PostgreSQL / Neon)]
 ```
 
 Nuxt automatically discovers files under `server/api` and exposes them as `/api` endpoints. The browser calls these endpoints through the same origin, so the MVP does not need a separate API host or CORS configuration.
@@ -33,15 +33,15 @@ Nuxt automatically discovers files under `server/api` and exposes them as `/api`
 | Client data/state | `useFetch`, `useAsyncData`, `useState` | No Pinia by default |
 | Validation | Zod | Validate input at the server boundary; share schemas where safe |
 | Authentication | `nuxt-auth-utils` | Sealed cookie sessions, password hashing, `useUserSession()` |
-| Database | SQLite | File-based, no database server to manage |
+| Database | PostgreSQL 17 (Neon in production) | Managed; Vercel has no persistent disk |
 | ORM/migrations | Drizzle ORM + Drizzle Kit | SQL-like TypeScript queries and migrations |
-| SQLite driver | `better-sqlite3` | Supported by Drizzle; avoid relying on Node's still-RC `node:sqlite` API |
+| Postgres driver | `pg` via `drizzle-orm/node-postgres` | One TCP driver for Neon, Docker and CI; PGlite in unit tests |
 | Tests | Vitest | Unit tests and server utility/API tests |
 
 ### Why these choices
 
 - **Nuxt fullstack instead of Nuxt + NestJS:** one dev server, one package setup, same-origin cookies, no CORS, and fewer moving parts for a personal MVP. The server side still uses Node.js concepts and clear API/domain layers.
-- **SQLite instead of PostgreSQL:** no database daemon or Docker container is required. It fits a low-write personal app deployed as one server instance.
+- **PostgreSQL (Neon) instead of SQLite:** the app deploys to Vercel, whose functions have no persistent disk and run as many instances. See ADR-010.
 - **Drizzle instead of Prisma:** schema and queries stay close to SQL, which is useful for a learner who already has basic SQL knowledge.
 - **No Pinia initially:** server state is handled by Nuxt data composables and auth state by `useUserSession()`. Add a global store only if the UI develops a real need.
 - **Nuxt UI + Tailwind:** use Nuxt UI for accessible component behavior and theming, and Tailwind for responsive page composition and custom visual treatment. Avoid adding a second component framework.
@@ -80,7 +80,6 @@ my-renewals/
 ├── shared/
 │   ├── schemas/
 │   └── types/
-├── .data/                # local SQLite file; gitignored
 ├── drizzle/              # checked-in SQL migrations
 ├── drizzle.config.ts
 ├── nuxt.config.ts
@@ -137,20 +136,19 @@ FX and budget (Task 7): `server/services/exchange-rates.ts` fetches server-side 
 - Base path: `/api`.
 - JSON request/response bodies.
 - Subscription/warranty due, purchase, and end values are datetime with a record timezone override and account-timezone fallback; blank time means 00:00. Do not use the old date-only contract.
-- API accepts monetary values as decimal strings and converts them exactly to SQLite 64-bit integer minor units (`bigint` in server code). API responses convert minor units back to decimal strings. Never pass amounts through floating-point arithmetic.
+- API accepts monetary values as decimal strings and converts them exactly to 64-bit integer minor units (Postgres `bigint`, JS `bigint` in server code). API responses convert minor units back to decimal strings. Never pass amounts through floating-point arithmetic.
 - Use pagination for list endpoints and cap page size.
 - Use one consistent error response shape; do not expose stack traces or SQL errors.
 - Derive user ID from the sealed session.
 
 ## 8. Database and money conventions
 
-- Use Drizzle SQLite schema definitions and checked-in forward SQL migrations under `drizzle/`; rebuild changed tables by copying all old columns and values.
-- Enable and verify SQLite foreign-key enforcement.
-- Keep the database file in a persistent writable directory configured through environment/runtime config; do not write it into a disposable build directory.
-- Use `better-sqlite3` with the Drizzle SQLite dialect. Do not use experimental `node:sqlite` for the MVP.
-- Store money as SQLite 64-bit integer minor units plus an ISO 4217 currency code. Use SQLite safe-integer reads for exact `bigint` amounts; derive allowed fraction digits from `Intl.NumberFormat` and reject input precision beyond the currency's minor-unit precision. Format through an exact decimal string.
+- Use Drizzle `pg-core` schema definitions and checked-in forward SQL migrations under `drizzle/`. CI applies them (`drizzle-kit migrate`, direct URL) before deploying; keep each migration backward compatible with the running code (expand → deploy → contract).
+- The app connects with `DATABASE_URL` (Neon pooled URL) through a small `pg` pool attached with `attachDatabasePool` from `@vercel/functions`.
+- Instants are `timestamptz`; wall-clock fields (due dates, purchase dates) stay `text` `YYYY-MM-DDTHH:mm:ss` with a CHECK. Check-then-write flows lock the row (`SELECT … FOR UPDATE`) or use one conditional `UPDATE … RETURNING`.
+- Store money as 64-bit integer minor units (`bigint`, read as JS `bigint`) plus an ISO 4217 currency code; derive allowed fraction digits from `Intl.NumberFormat` and reject input precision beyond the currency's minor-unit precision. Format through an exact decimal string.
 - Convert subscription costs to account default currency using `fawazahmed0/exchange-api`; `fx_rates` stores a decimal rate string and observation time per pair. Cap conversion, yearly/FX rounding, record snapshot/live behavior, and no-cache behavior remain open.
-- Enable a suitable SQLite journal mode only after testing it on the target filesystem. Back up the database regularly and test restore.
+- Production backups: Neon point-in-time restore; `pg_dump` for an extra copy (see README).
 
 ## 9. Date utilities
 
@@ -164,7 +162,7 @@ Create domain helpers in `server/utils/` for:
 - `isRestoreEligible(deletedAt, now)` with the approved seven-day boundary.
 - `parseDecimalToMinorUnits` and `formatCurrencyMinor` without float conversion.
 
-Use local calendar arithmetic for business datetimes and IANA timezone conversion for date-based states. Lifecycle, audit, auth-token, and FX observation times remain UTC epoch milliseconds, matching the existing storage style. Do not assume the old date-only contract.
+Use local calendar arithmetic for business datetimes and IANA timezone conversion for date-based states. Lifecycle, audit, auth-token, and FX observation times are `timestamptz` instants. Do not assume the old date-only contract.
 These local state helpers use the record timezone, falling back to the account timezone at the call site. They do not schedule reminder delivery. In-app reminders (`server/services/reminders.ts`) are computed when read under OQ-08: due date in the record timezone minus `reminderDays`, at 00:00 in the account timezone, stepped back one day at a time until it is before the due instant. There is no scheduler and no stored delivery state, so nothing is reported as sent and nothing is sent twice.
 
 ## 10. Data flow
@@ -177,15 +175,13 @@ Example: creating a subscription.
 4. Nitro handler resolves the current user session.
 5. Zod validates the request body.
 6. Server service applies business rules and sets `userId` from the session.
-7. Drizzle writes to SQLite.
+7. Drizzle writes to PostgreSQL.
 8. API returns the created record without private fields.
 9. Frontend refreshes list/dashboard data.
 
 ## 11. Deployment boundary
 
-The app requires a running Nuxt Node server because authentication and server API routes are used. Do not deploy as a static `nuxt generate` site. Production must provide a persistent disk path for the SQLite database and `NUXT_APP_SECRET`. Keep deployment/CI work outside the initial feature milestones unless explicitly approved.
-
-SQLite MVP deployment must remain a single application instance using one persistent database file. Before running multiple app instances, evaluate PostgreSQL or another server database.
+The app requires a running Nuxt Node server because authentication and server API routes are used. Do not deploy as a static `nuxt generate` site. Production runs on Vercel (Nitro `vercel` preset) with Neon PostgreSQL, and needs `DATABASE_URL` and `NUXT_APP_SECRET`. GitHub Actions run checks, migrate, and deploy; each pull request gets its own Neon branch and preview (README, Deployment). Background email uses `event.waitUntil`, wired to Vercel's `waitUntil` by `server/plugins/vercel-wait-until.ts`.
 
 ## 12. Architecture decisions
 
@@ -193,10 +189,11 @@ SQLite MVP deployment must remain a single application instance using one persis
 |---|---|---|
 | ADR-001 | Build responsive web, not separate native apps | Accepted for MVP |
 | ADR-002 | Use one Nuxt fullstack app with Nitro API routes; no separate NestJS service in MVP | Accepted for MVP |
-| ADR-003 | Use SQLite + Drizzle + better-sqlite3 | Accepted for MVP |
+| ADR-003 | Use SQLite + Drizzle + better-sqlite3 | Superseded by ADR-010 |
 | ADR-004 | Use nuxt-auth-utils sealed cookie sessions; no custom JWT implementation | Accepted for MVP |
 | ADR-005 | In-app/email/push reminders at account-local 00:00 using `reminderDays`; provider/scheduler/retry design unresolved | In-app implemented (computed on read); email/push provider/scheduler deferred |
 | ADR-006 | Default-currency conversion via `fawazahmed0/exchange-api`, last-good-rate fallback, visible provenance | Product behavior accepted; rounding/no-cache detail open |
 | ADR-007 | Use Nuxt data composables; no Pinia unless needed | Accepted for MVP |
-| ADR-008 | Extract to NestJS/PostgreSQL only as a later learning/scaling exercise | Deferred |
+| ADR-008 | Extract to NestJS only as a later learning/scaling exercise | Deferred |
 | ADR-009 | Nuxt UI v4 is prototype-approved only; production use requires scorecard and human approval | Prototype approved; production decision open |
+| ADR-010 | PostgreSQL only (Neon on Vercel, Docker locally, PGlite in tests) with `pg` + Drizzle; GitHub Actions migrates and deploys | Accepted |

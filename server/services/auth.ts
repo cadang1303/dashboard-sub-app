@@ -17,21 +17,19 @@ export function toPublicUser({ id, email, timezone, defaultCurrency, emailVerifi
   return { id, email, timezone, defaultCurrency, emailVerified: !!emailVerifiedAt }
 }
 
-export function findUserByEmail(email: string): UserRow | undefined {
-  return db.select().from(users).where(sql`${users.email} = ${email} COLLATE NOCASE`).get()
+export async function findUserByEmail(email: string): Promise<UserRow | undefined> {
+  const [row] = await db.select().from(users).where(sql`lower(${users.email}) = lower(${email})`)
+  return row
 }
 
-export function findUserById(id: string): UserRow | undefined {
-  return db.select().from(users).where(eq(users.id, id)).get()
+export async function findUserById(id: string): Promise<UserRow | undefined> {
+  const [row] = await db.select().from(users).where(eq(users.id, id))
+  return row
 }
 
 /** Returns null when the email is already registered (case-insensitive). */
-export function createUser(email: string, passwordHash: string): PublicUser | null {
-  try {
-    return toPublicUser(db.insert(users).values({ email, passwordHash }).returning().get())
-  } catch (error) {
-    const code = ((error as { cause?: { code?: string } }).cause ?? error as { code?: string }).code
-    if (code === 'SQLITE_CONSTRAINT_UNIQUE') return null
-    throw error
-  }
+export async function createUser(email: string, passwordHash: string): Promise<PublicUser | null> {
+  // ON CONFLICT on the lower(email) unique index: no row back means the email is taken.
+  const [row] = await db.insert(users).values({ email, passwordHash }).onConflictDoNothing().returning()
+  return row ? toPublicUser(row) : null
 }

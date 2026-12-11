@@ -3,7 +3,7 @@ import { useTestDb } from '../helpers/test-db'
 import { subscriptionCreateSchema } from '#shared/schemas/subscriptions'
 import { addFractions, convertFraction, parseRate, roundHalfUp } from '../../server/utils/money'
 
-const db = await useTestDb('myr-budget-')
+const db = await useTestDb()
 const schema = await import('../../server/database/schema')
 const { createUser } = await import('../../server/services/auth')
 const subs = await import('../../server/services/subscriptions')
@@ -27,8 +27,9 @@ function addSub(userId: string, overrides: Record<string, unknown>) {
   }), now)
 }
 
-function addExpense(userId: string, amountMinor: bigint, currency: string, spentAt: string) {
-  return db.insert(schema.expenses).values({ userId, name: 'E', amountMinor, currency, spentAt }).returning().get()
+async function addExpense(userId: string, amountMinor: bigint, currency: string, spentAt: string) {
+  const [row] = await db.insert(schema.expenses).values({ userId, name: 'E', amountMinor, currency, spentAt }).returning()
+  return row!
 }
 
 function setCap(userId: string, monthlyCap: string | null) {
@@ -93,14 +94,14 @@ describe('exchange rates', () => {
 
 describe('budget summary', () => {
   it('sums ACTIVE subscriptions (yearly ÷ 12) and this month’s expenses in the default currency', async () => {
-    const user = createUser('sum@example.test', 'x')!.id
+    const user = (await createUser('sum@example.test', 'x'))!.id
     await fx.getRates('VND', ['USD'], now, vndRates)
-    addSub(user, { amount: '100000' })
-    addSub(user, { amount: '1200000', billingCycle: 'YEARLY' })
-    addSub(user, { amount: '5.99', currency: 'USD' })
-    addSub(user, { amount: '999999', status: 'PAUSED' })
-    addExpense(user, 50000n, 'VND', '2025-03-01T00:00:00')
-    addExpense(user, 70000n, 'VND', '2025-02-28T23:59:59')
+    await addSub(user, { amount: '100000' })
+    await addSub(user, { amount: '1200000', billingCycle: 'YEARLY' })
+    await addSub(user, { amount: '5.99', currency: 'USD' })
+    await addSub(user, { amount: '999999', status: 'PAUSED' })
+    await addExpense(user, 50000n, 'VND', '2025-03-01T00:00:00')
+    await addExpense(user, 70000n, 'VND', '2025-02-28T23:59:59')
     const summary = await budget.getBudgetSummary(user, now, failing)
     expect(summary).toMatchObject({
       month: '2025-03',
@@ -115,16 +116,16 @@ describe('budget summary', () => {
   })
 
   it('excludes currencies without any rate and reports them', async () => {
-    const user = createUser('missing@example.test', 'x')!.id
-    addSub(user, { amount: '1000', currency: 'GBP' })
-    addSub(user, { amount: '1000' })
+    const user = (await createUser('missing@example.test', 'x'))!.id
+    await addSub(user, { amount: '1000', currency: 'GBP' })
+    await addSub(user, { amount: '1000' })
     const summary = await budget.getBudgetSummary(user, now, failing)
     expect(summary).toMatchObject({ total: '1000', missingRates: ['GBP'] })
   })
 
   it('reports AT on equality and OVER with the overage', async () => {
-    const user = createUser('cap@example.test', 'x')!.id
-    addSub(user, { amount: '100000' })
+    const user = (await createUser('cap@example.test', 'x'))!.id
+    await addSub(user, { amount: '100000' })
     await setCap(user, '100000')
     expect(await budget.getBudgetSummary(user, now, failing)).toMatchObject({ status: 'AT', remaining: '0', overage: '0' })
     await setCap(user, '90000')
@@ -134,8 +135,8 @@ describe('budget summary', () => {
 
 describe('budget preview', () => {
   it('warns before a new item reaches the cap and replaces the baseline when editing', async () => {
-    const user = createUser('preview@example.test', 'x')!.id
-    const sub = addSub(user, { amount: '60000' })
+    const user = (await createUser('preview@example.test', 'x'))!.id
+    const sub = await addSub(user, { amount: '60000' })
     await setCap(user, '100000')
 
     const adding = await budget.previewBudget(user, { kind: 'subscription', amount: '40000', currency: 'VND' }, now, failing)
@@ -154,7 +155,7 @@ describe('budget preview', () => {
 
 describe('account settings', () => {
   it('converts the cap with the latest stored rate when the default currency changes', async () => {
-    const user = createUser('currency@example.test', 'x')!.id
+    const user = (await createUser('currency@example.test', 'x'))!.id
     await setCap(user, '250000')
     // USD base: 1 USD = 25,000 VND.
     await fx.getRates('USD', ['VND'], now, async () => ({ usd: { vnd: 25000 } }))
@@ -162,14 +163,14 @@ describe('account settings', () => {
   })
 
   it('refuses to change currency when the cap cannot be converted, and keeps an explicit new cap', async () => {
-    const user = createUser('norate@example.test', 'x')!.id
+    const user = (await createUser('norate@example.test', 'x'))!.id
     await setCap(user, '250000')
     await expect(account.updateAccount(user, { defaultCurrency: 'CHF' }, now, failing)).rejects.toMatchObject({ statusCode: 409 })
     expect(await account.updateAccount(user, { defaultCurrency: 'CHF', monthlyCap: '300' }, now, failing)).toMatchObject({ monthlyCap: '300.00' })
   })
 
   it('validates timezone-independent fields', async () => {
-    const user = createUser('invalid@example.test', 'x')!.id
+    const user = (await createUser('invalid@example.test', 'x'))!.id
     await expect(account.updateAccount(user, { defaultCurrency: 'XYZ' }, now, failing)).rejects.toMatchObject({ statusCode: 400 })
     await expect(account.updateAccount(user, { monthlyCap: '1.234' }, now, failing)).rejects.toMatchObject({ statusCode: 400 })
   })

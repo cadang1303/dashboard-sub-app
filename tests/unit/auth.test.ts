@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { useTestDb } from '../helpers/test-db'
 import { loginSchema, registerSchema } from '#shared/schemas/auth'
 
-// Point the app DB at a throwaway file before the service module opens it.
-const db = await useTestDb('myr-auth-')
+const db = await useTestDb()
 const { createUser, findUserByEmail, findUserById } = await import('../../server/services/auth')
 
 describe('registerSchema', () => {
@@ -36,20 +35,20 @@ describe('loginSchema', () => {
 })
 
 describe('auth service', () => {
-  it('creates a user without exposing the password hash', () => {
-    const user = createUser('owner@example.test', 'fake-hash')
+  it('creates a user without exposing the password hash', async () => {
+    const user = await createUser('owner@example.test', 'fake-hash')
     expect(user).not.toBeNull()
     expect(Object.keys(user!).sort()).toEqual(['defaultCurrency', 'email', 'emailVerified', 'id', 'timezone'])
-    expect(findUserById(user!.id)?.passwordHash).toBe('fake-hash')
+    expect((await findUserById(user!.id))?.passwordHash).toBe('fake-hash')
   })
 
-  it('treats emails case-insensitively for duplicates and lookup', () => {
-    expect(createUser('OWNER@example.test', 'other-hash')).toBeNull()
-    expect(findUserByEmail('Owner@Example.Test')?.email).toBe('owner@example.test')
+  it('treats emails case-insensitively for duplicates and lookup', async () => {
+    expect(await createUser('OWNER@example.test', 'other-hash')).toBeNull()
+    expect((await findUserByEmail('Owner@Example.Test'))?.email).toBe('owner@example.test')
   })
 
-  it('returns undefined for unknown users', () => {
-    expect(findUserByEmail('nobody@example.test')).toBeUndefined()
-    expect(findUserById('missing')).toBeUndefined()
+  it('returns undefined for unknown users', async () => {
+    expect(await findUserByEmail('nobody@example.test')).toBeUndefined()
+    expect(await findUserById('missing')).toBeUndefined()
   })
 })

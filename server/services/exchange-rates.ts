@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { db } from '../database'
 import { fxRates } from '../database/schema'
 import type { FxRateDto } from '#shared/types/domain'
@@ -12,6 +12,7 @@ const providerUrls = [
 const staleAfterMs = 12 * 60 * 60 * 1000
 // Avoid hitting a failing provider on every request; the last good rate is used meanwhile.
 const retryAfterMs = 10 * 60 * 1000
+// shortcut: per-instance backoff (Vercel runs many instances); move to a column if the provider starts rate-limiting.
 const lastAttempt = new Map<string, number>()
 /** A refreshed rate more than this fraction away from the stored one is treated as a bad feed and dropped. */
 const maxRateJump = 0.5
@@ -51,18 +52,21 @@ async function refresh(base: string, now: Date, fetcher: Fetcher): Promise<boole
     try {
       const rates = parseProviderResponse(base, await fetcher(url(base.toLowerCase())))
       if (!rates.size) continue
-      const previous = new Map(db.select().from(fxRates).where(eq(fxRates.baseCurrency, base)).all().map((row) => [row.quoteCurrency, Number(row.rate)]))
-      db.transaction((tx) => {
-        for (const [quote, rate] of rates) {
-          if (quote === base) continue
+      const stored = await db.select().from(fxRates).where(eq(fxRates.baseCurrency, base))
+      const previous = new Map(stored.map((row) => [row.quoteCurrency, Number(row.rate)]))
+      const rows = [...rates]
+        .filter(([quote, rate]) => {
+          if (quote === base) return false
           const old = previous.get(quote)
           // Keep the last good rate (it stays stale, so it is retried after the backoff) rather than trust an outlier.
-          if (old && Math.abs(Number(rate) / old - 1) > maxRateJump) continue
-          tx.insert(fxRates).values({ baseCurrency: base, quoteCurrency: quote, rate, observedAt: now })
-            .onConflictDoUpdate({ target: [fxRates.baseCurrency, fxRates.quoteCurrency], set: { rate, observedAt: now } })
-            .run()
-        }
-      })
+          return !(old && Math.abs(Number(rate) / old - 1) > maxRateJump)
+        })
+        .map(([quote, rate]) => ({ baseCurrency: base, quoteCurrency: quote, rate, observedAt: now }))
+      // One multi-row upsert: one round trip to Neon instead of one per currency.
+      if (rows.length) {
+        await db.insert(fxRates).values(rows)
+          .onConflictDoUpdate({ target: [fxRates.baseCurrency, fxRates.quoteCurrency], set: { rate: sql`excluded.rate`, observedAt: sql`excluded.observed_at` } })
+      }
       return true
     } catch {
       // Try the next host; callers fall back to the last stored rate.
@@ -71,11 +75,10 @@ async function refresh(base: string, now: Date, fetcher: Fetcher): Promise<boole
   return false
 }
 
-function readStored(base: string, quotes: string[]): Map<string, StoredRate> {
+async function readStored(base: string, quotes: string[]): Promise<Map<string, StoredRate>> {
   if (!quotes.length) return new Map()
-  const rows = db.select().from(fxRates)
+  const rows = await db.select().from(fxRates)
     .where(and(eq(fxRates.baseCurrency, base), inArray(fxRates.quoteCurrency, quotes)))
-    .all()
   return new Map(rows.map((row) => [row.quoteCurrency, { base, quote: row.quoteCurrency, rate: row.rate, observedAt: row.observedAt }]))
 }
 
@@ -86,13 +89,13 @@ function readStored(base: string, quotes: string[]): Map<string, StoredRate> {
  */
 export async function getRates(base: string, quotes: string[], now = new Date(), fetcher: Fetcher = defaultFetcher): Promise<Map<string, StoredRate>> {
   const wanted = [...new Set(quotes)].filter((quote) => quote !== base)
-  let stored = readStored(base, wanted)
+  let stored = await readStored(base, wanted)
   const needsRefresh = wanted.some((quote) => {
     const rate = stored.get(quote)
     return !rate || now.getTime() - rate.observedAt.getTime() > staleAfterMs
   })
   const canRetry = now.getTime() - (lastAttempt.get(base) ?? 0) > retryAfterMs
-  if (needsRefresh && canRetry && await refresh(base, now, fetcher)) stored = readStored(base, wanted)
+  if (needsRefresh && canRetry && await refresh(base, now, fetcher)) stored = await readStored(base, wanted)
   return stored
 }
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   fractionToDecimalString,
-  maxSqliteInteger,
-  minSqliteInteger,
+  maxInt64,
+  minInt64,
   minorUnitsToDecimalString,
   parseDecimalToMinorUnits,
 } from '../../server/utils/money'
@@ -27,9 +27,9 @@ describe('parseDecimalToMinorUnits', () => {
     expect(() => parseDecimalToMinorUnits('1', 'XYZ')).toThrow(RangeError)
   })
 
-  it('enforces the signed 64-bit SQLite range', () => {
-    expect(parseDecimalToMinorUnits('9223372036854775807', 'VND')).toBe(maxSqliteInteger)
-    expect(parseDecimalToMinorUnits('-9223372036854775808', 'VND')).toBe(minSqliteInteger)
+  it('enforces the signed 64-bit (Postgres bigint) range', () => {
+    expect(parseDecimalToMinorUnits('9223372036854775807', 'VND')).toBe(maxInt64)
+    expect(parseDecimalToMinorUnits('-9223372036854775808', 'VND')).toBe(minInt64)
     expect(() => parseDecimalToMinorUnits('9223372036854775808', 'VND')).toThrow(RangeError)
   })
 })

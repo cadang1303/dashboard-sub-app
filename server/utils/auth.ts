@@ -10,7 +10,7 @@ import { fail, unauthenticatedMessage } from './errors'
  */
 export async function requireUserId(event: H3Event): Promise<string> {
   const { user, secure } = await requireUserSession(event)
-  const row = db.select({ sessionVersion: users.sessionVersion }).from(users).where(eq(users.id, user.id)).get()
+  const [row] = await db.select({ sessionVersion: users.sessionVersion }).from(users).where(eq(users.id, user.id))
   if (!row || row.sessionVersion !== (secure?.sessionVersion ?? 0)) {
     await clearUserSession(event)
     fail(401, 'UNAUTHENTICATED', unauthenticatedMessage)

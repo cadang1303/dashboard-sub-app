@@ -1,4 +1,4 @@
-import { desc, eq, sql } from 'drizzle-orm'
+import { desc, eq } from 'drizzle-orm'
 import type { DashboardSummaryDto } from '#shared/types/domain'
 import { db } from '../database'
 import { auditEvents, users } from '../database/schema'
@@ -12,7 +12,7 @@ const previewSize = 3
 const activitySize = 6
 
 /** Converted monthly cost of ACTIVE subscriptions grouped by free-text category. */
-async function categoryBreakdown(rows: ReturnType<typeof listActiveSubscriptions>, currency: string, now: Date, fetcher?: Fetcher) {
+async function categoryBreakdown(rows: Awaited<ReturnType<typeof listActiveSubscriptions>>, currency: string, now: Date, fetcher?: Fetcher) {
   const rates = await getRates(currency, rows.map((row) => row.currency), now, fetcher)
   const totals = new Map<string, Fraction>()
   for (const row of rows) {
@@ -32,13 +32,12 @@ async function categoryBreakdown(rows: ReturnType<typeof listActiveSubscriptions
     }))
 }
 
-function recentActivity(userId: string): DashboardSummaryDto['activity'] {
-  return db.select().from(auditEvents)
+async function recentActivity(userId: string): Promise<DashboardSummaryDto['activity']> {
+  const events = await db.select().from(auditEvents)
     .where(eq(auditEvents.userId, userId))
-    .orderBy(desc(auditEvents.occurredAt), sql`rowid DESC`)
+    .orderBy(desc(auditEvents.occurredAt), desc(auditEvents.seq))
     .limit(activitySize)
-    .all()
-    .map((event) => {
+  return events.map((event) => {
       const snapshot = JSON.parse(event.afterJson ?? event.beforeJson ?? '{}') as { name?: string }
       return {
         id: event.id,
@@ -52,13 +51,14 @@ function recentActivity(userId: string): DashboardSummaryDto['activity'] {
 }
 
 export async function getDashboardSummary(userId: string, now = new Date(), fetcher?: Fetcher): Promise<DashboardSummaryDto> {
-  const currency = db.select({ currency: users.defaultCurrency }).from(users).where(eq(users.id, userId)).get()!.currency
+  const [user] = await db.select({ currency: users.defaultCurrency }).from(users).where(eq(users.id, userId))
   // shortcut: budget and upcoming still load their own rows (2 more queries); pass `subs` in if this shows up in profiling.
-  const subs = listActiveSubscriptions(userId)
-  const [budget, { sections }, categories] = await Promise.all([
+  const subs = await listActiveSubscriptions(userId)
+  const [budget, { sections }, categories, activity] = await Promise.all([
     getBudgetSummary(userId, now, fetcher),
     collectUpcoming(userId, now, fetcher),
-    categoryBreakdown(subs, currency, now, fetcher),
+    categoryBreakdown(subs, user!.currency, now, fetcher),
+    recentActivity(userId),
   ])
   // Expired warranties are history, not upcoming work, so they stay out of the preview.
   const previewPool = [...sections.overdue, ...sections.dueToday, ...sections.upcoming, ...sections.warrantiesExpiring].sort(compareUpcoming)
@@ -71,6 +71,6 @@ export async function getDashboardSummary(userId: string, now = new Date(), fetc
     preview: previewPool.slice(0, previewSize).map((ranked) => ranked.item),
     previewTotal: previewPool.length,
     categories,
-    activity: recentActivity(userId),
+    activity,
   }
 }

@@ -19,7 +19,7 @@ MyRenewals is a personal responsive web app for managing recurring subscriptions
 - Nuxt `useFetch`, `useAsyncData`, `useState` for data/state; no Pinia by default.
 - Zod for request validation.
 - `nuxt-auth-utils` for sealed HTTP-only cookie sessions and password hashing.
-- SQLite with `better-sqlite3`.
+- PostgreSQL 17 with the `pg` driver (Neon in production, Docker locally, PGlite in unit tests).
 - Drizzle ORM and Drizzle Kit for schema, queries, and migrations.
 - Vitest for tests.
 
@@ -81,7 +81,7 @@ Prioritize desktop, use phone bottom navigation, and allow tablet delivery to fo
 - Reminder lead time default is 7 days and range is 0–90 days.
 - Warranty state is derived: expired, expires today, expiring within 30 days, or under warranty.
 - Subscription/warranty values use datetime with record timezone override and account fallback; blank time means 00:00. Purchase/start dates may be past but not future.
-- Monetary values are integer minor units in SQLite and decimal strings at API boundaries.
+- Monetary values are 64-bit integer minor units (Postgres `bigint`) and decimal strings at API boundaries.
 - Renewal uses the existing due date as the base when renewed early; if overdue, use `renewedAt`; add one calendar interval with month-end clamping.
 - All private records are scoped to the authenticated user's ID. Never trust a client-supplied user ID.
 - Reminders use `reminderDays` (default 7; inclusive range 0–90) through in-app/email/push at account-local 00:00. For zero and a 00:00 due time, send on the previous local day. Provider/scheduler/retry/dedup and record-vs-account timezone interaction remain open.
@@ -126,7 +126,7 @@ Prioritize Node request handling, Nitro handlers, cookies/sessions, Zod validati
 - Check record ownership on every private read and mutation.
 - Use integer minor units for persisted money.
 - Centralize date and money calculations and test boundaries.
-- Enable SQLite foreign keys and use migrations.
+- Use foreign keys and checked-in Drizzle migrations; keep each migration backward compatible with the running code.
 - Avoid unnecessary dependencies and unrelated refactors.
 
 ## 12. Change and command restrictions
@@ -135,7 +135,7 @@ Prioritize Node request handling, Nitro handlers, cookies/sessions, Zod validati
 - Do not modify CI/CD workflows, YAML files, `.env*`, deployment configuration, `tsconfig`, lint/format configuration, or other sensitive configuration without explicit approval.
 - Do not run destructive database commands, reset migrations, delete database files, or overwrite data without explicit approval.
 - Do not upgrade unrelated packages.
-- Do not commit generated secrets, real user information, local SQLite database files, or environment files.
+- Do not commit generated secrets, real user information, database dumps, or environment files.
 
 ## 13. Initial task
 

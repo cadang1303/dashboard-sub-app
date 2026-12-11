@@ -3,7 +3,7 @@ import { createWarranty } from '../../services/warranties'
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event)
-  const data = createWarranty(userId, await readValidatedJson(event, warrantyCreateSchema))
+  const data = await createWarranty(userId, await readValidatedJson(event, warrantyCreateSchema))
   setResponseStatus(event, 201)
   return { data }
 })

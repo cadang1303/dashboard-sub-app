@@ -13,7 +13,7 @@
 | [03 User Flows](03-user-flows.md) | Main user journeys, stories, edge cases |
 | [04 UX/UI Responsive](04-ux-ui-responsive.md) | Desktop, tablet, and phone experience requirements |
 | [05 Technical Architecture](05-technical-architecture.md) | Nuxt/Nitro architecture, server responsibilities, security, decisions |
-| [06 Data Model](06-data-model.md) | SQLite/Drizzle ERD, fields, relations, constraints, date/money conventions |
+| [06 Data Model](06-data-model.md) | PostgreSQL/Drizzle ERD, fields, relations, constraints, date/money conventions |
 | [07 API Contract](07-api-contract.md) | Same-origin Nitro REST endpoints and request/response conventions |
 | [08 Test Plan and Acceptance](08-test-plan-and-acceptance.md) | Unit/server/UI tests and release acceptance |
 | [09 AI Agent Working Agreement](09-ai-agent-working-agreement.md) | Project-specific coding-agent prompt and guardrails |

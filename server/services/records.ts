@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 import type { AuditEventDto } from '#shared/types/domain'
 import { db } from '../database'
 import { auditEvents, users } from '../database/schema'
@@ -19,17 +19,20 @@ export function toMinor(amount: string, currency: string, path = 'amount'): bigi
   }
 }
 
-export function accountTimezone(userId: string): string {
-  return db.select({ timezone: users.timezone }).from(users).where(eq(users.id, userId)).get()?.timezone
-    ?? fail(401, 'UNAUTHENTICATED', unauthenticatedMessage)
+export async function accountTimezone(userId: string): Promise<string> {
+  const [row] = await db.select({ timezone: users.timezone }).from(users).where(eq(users.id, userId))
+  return row?.timezone ?? fail(401, 'UNAUTHENTICATED', unauthenticatedMessage)
 }
+
+/** Escapes LIKE wildcards so a search for "50%" or "a_b" matches those characters literally. */
+export const escapeLike = (value: string) => value.replace(/[\\%_]/g, (c) => `\\${c}`)
 
 export function assertNotFuture(path: string, value: string | null | undefined, timezone: string, now: Date, message: string) {
   if (value && value > getLocalDateTimeAt(now, timezone)) invalidField(path, message)
 }
 
-export function audit(tx: Tx, userId: string, entityType: EntityType, entityId: string, action: AuditAction, before: object | null, after: object | null, now: Date) {
-  tx.insert(auditEvents).values({
+export async function audit(tx: Tx, userId: string, entityType: EntityType, entityId: string, action: AuditAction, before: object | null, after: object | null, now: Date) {
+  await tx.insert(auditEvents).values({
     userId,
     actorUserId: userId,
     entityType,
@@ -38,15 +41,14 @@ export function audit(tx: Tx, userId: string, entityType: EntityType, entityId: 
     beforeJson: before && JSON.stringify(before),
     afterJson: after && JSON.stringify(after),
     occurredAt: now,
-  }).run()
+  })
 }
 
-export function getHistory(userId: string, entityType: EntityType, entityId: string): AuditEventDto[] {
-  return db.select().from(auditEvents)
+export async function getHistory(userId: string, entityType: EntityType, entityId: string): Promise<AuditEventDto[]> {
+  const events = await db.select().from(auditEvents)
     .where(and(eq(auditEvents.userId, userId), eq(auditEvents.entityType, entityType), eq(auditEvents.entityId, entityId)))
-    .orderBy(desc(auditEvents.occurredAt), sql`rowid DESC`)
-    .all()
-    .map((event) => ({
+    .orderBy(desc(auditEvents.occurredAt), desc(auditEvents.seq))
+  return events.map((event) => ({
       id: event.id,
       action: event.action as AuditAction,
       actorIsOwner: event.actorUserId === userId,

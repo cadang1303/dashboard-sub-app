@@ -3,5 +3,5 @@ import { listWarranties } from '../../services/warranties'
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event)
-  return listWarranties(userId, readValidatedQuery(event, warrantyListQuerySchema))
+  return await listWarranties(userId, readValidatedQuery(event, warrantyListQuerySchema))
 })

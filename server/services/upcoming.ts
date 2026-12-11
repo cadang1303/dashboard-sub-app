@@ -40,11 +40,11 @@ export interface UpcomingResult {
 
 /** Builds the Upcoming sections from owner-scoped, non-deleted records; only ACTIVE subscriptions are due. */
 export async function collectUpcoming(userId: string, now = new Date(), fetcher?: Fetcher): Promise<UpcomingResult> {
-  const user = db.select().from(users).where(eq(users.id, userId)).get() ?? fail(401, 'UNAUTHENTICATED', unauthenticatedMessage)
-  const subs = listActiveSubscriptions(userId)
-  const wars = db.select().from(warranties)
+  const [row] = await db.select().from(users).where(eq(users.id, userId))
+  const user = row ?? fail(401, 'UNAUTHENTICATED', unauthenticatedMessage)
+  const subs = await listActiveSubscriptions(userId)
+  const wars = await db.select().from(warranties)
     .where(and(eq(warranties.userId, userId), isNull(warranties.deletedAt)))
-    .all()
   const rates = await getRates(user.defaultCurrency, [...subs.map((s) => s.currency), ...wars.flatMap((w) => w.currency ?? [])], now, fetcher)
 
   const sections: UpcomingResult['sections'] = { overdue: [], dueToday: [], upcoming: [], warrantiesExpiring: [], warrantiesExpired: [] }

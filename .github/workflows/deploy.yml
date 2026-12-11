@@ -1,0 +1,51 @@
+name: Deploy
+
+on:
+  push:
+    branches: [master]
+
+# Two deploys must never migrate production at the same time.
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && npm i -g vercel@69
+      - run: npm run check
+      - run: npm run build
+      - run: npm run smoke:api
+      # Build first: a failed build must not leave production migrated ahead of the code serving it.
+      - name: Build production
+        run: |
+          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          vercel build --prod --token="$VERCEL_TOKEN"
+        # Only the Vercel steps get the token, not npm install/test/build scripts.
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      # Migrations must stay backward compatible: the old deployment serves traffic until the new one is live.
+      - name: Migrate production
+        run: npm run db:migrate
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+      - name: Deploy production
+        id: deploy
+        run: echo "url=$(vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN")" >> "$GITHUB_OUTPUT"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      # /api/auth/me answers 401 without a session only if the function loads and reaches the database layer; 500 means a broken deploy.
+      - name: Health check
+        run: test "$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/auth/me")" = 401
+        env:
+          URL: ${{ steps.deploy.outputs.url }}

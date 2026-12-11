@@ -20,12 +20,13 @@ function toAccountDto(row: UserRow): AccountDto {
   }
 }
 
-function findUser(userId: string): UserRow {
-  return db.select().from(users).where(eq(users.id, userId)).get() ?? fail(401, 'UNAUTHENTICATED', unauthenticatedMessage)
+async function findUser(userId: string): Promise<UserRow> {
+  const [row] = await db.select().from(users).where(eq(users.id, userId))
+  return row ?? fail(401, 'UNAUTHENTICATED', unauthenticatedMessage)
 }
 
-export function getAccount(userId: string): AccountDto {
-  return toAccountDto(findUser(userId))
+export async function getAccount(userId: string): Promise<AccountDto> {
+  return toAccountDto(await findUser(userId))
 }
 
 /**
@@ -33,7 +34,7 @@ export function getAccount(userId: string): AccountDto {
  * the stored cap with the latest saved rate, rounded half-up to the new currency (OQ-03).
  */
 export async function updateAccount(userId: string, patch: AccountPatchInput, now = new Date(), fetcher?: Fetcher): Promise<AccountDto> {
-  const user = findUser(userId)
+  const user = await findUser(userId)
   const currency = patch.defaultCurrency ?? user.defaultCurrency
   try {
     getCurrencyFractionDigits(currency)
@@ -52,9 +53,9 @@ export async function updateAccount(userId: string, patch: AccountPatchInput, no
     monthlyCapMinor = roundHalfUp(converted) || 1n
   }
 
-  const row = db.update(users)
+  const [row] = await db.update(users)
     .set({ timezone: patch.timezone ?? user.timezone, defaultCurrency: currency, monthlyCapMinor, updatedAt: now })
     .where(eq(users.id, userId))
-    .returning().get()!
-  return toAccountDto(row)
+    .returning()
+  return toAccountDto(row!)
 }

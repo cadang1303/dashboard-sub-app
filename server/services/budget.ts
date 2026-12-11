@@ -20,8 +20,9 @@ export interface Contribution {
 
 const zero: Fraction = { num: 0n, den: 1n }
 
-function account(userId: string) {
-  return db.select().from(users).where(eq(users.id, userId)).get() ?? fail(401, 'UNAUTHENTICATED', unauthenticatedMessage)
+async function account(userId: string) {
+  const [row] = await db.select().from(users).where(eq(users.id, userId))
+  return row ?? fail(401, 'UNAUTHENTICATED', unauthenticatedMessage)
 }
 
 export function currentMonth(now: Date, timeZone: string): string {
@@ -29,8 +30,8 @@ export function currentMonth(now: Date, timeZone: string): string {
 }
 
 /** ACTIVE subscriptions at full monthly equivalent (no proration) plus this month's expenses (OQ-01, OQ-02). */
-function loadContributions(userId: string, month: string): Contribution[] {
-  const subs = listActiveSubscriptions(userId)
+async function loadContributions(userId: string, month: string): Promise<Contribution[]> {
+  const subs = (await listActiveSubscriptions(userId))
     .map((row): Contribution => ({
       kind: 'subscription',
       id: row.id,
@@ -38,9 +39,8 @@ function loadContributions(userId: string, month: string): Contribution[] {
       monthly: monthlyFraction(row.amountMinor, row.billingCycle),
     }))
   // spentAt is record-local wall-clock text, so its month is its first seven characters.
-  const spent = db.select().from(expenses)
-    .where(and(eq(expenses.userId, userId), isNull(expenses.deletedAt), sql`substr(${expenses.spentAt}, 1, 7) = ${month}`))
-    .all()
+  const spent = (await db.select().from(expenses)
+    .where(and(eq(expenses.userId, userId), isNull(expenses.deletedAt), sql`left(${expenses.spentAt}, 7) = ${month}`)))
     .map((row): Contribution => ({ kind: 'expense', id: row.id, currency: row.currency, monthly: { num: row.amountMinor, den: 1n } }))
   return [...subs, ...spent]
 }
@@ -82,18 +82,18 @@ function summarize(contributions: Contribution[], currency: string, capMinor: bi
 }
 
 export async function getBudgetSummary(userId: string, now = new Date(), fetcher?: Fetcher): Promise<BudgetSummaryDto> {
-  const user = account(userId)
+  const user = await account(userId)
   const month = currentMonth(now, user.timezone)
-  const contributions = loadContributions(userId, month)
+  const contributions = await loadContributions(userId, month)
   const rates = await getRates(user.defaultCurrency, contributions.map((item) => item.currency), now, fetcher)
   return summarize(contributions, user.defaultCurrency, user.monthlyCapMinor, month, rates)
 }
 
 /** Warning-before-save: projected budget if the given record is created or edited (baseline subtracted). */
 export async function previewBudget(userId: string, input: BudgetPreviewInput, now = new Date(), fetcher?: Fetcher): Promise<BudgetPreviewDto> {
-  const user = account(userId)
+  const user = await account(userId)
   const month = currentMonth(now, user.timezone)
-  const current = loadContributions(userId, month)
+  const current = await loadContributions(userId, month)
   const amountMinor = toMinor(input.amount, input.currency)
   const counts = input.kind === 'subscription'
     ? (input.status ?? 'ACTIVE') === 'ACTIVE'

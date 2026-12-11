@@ -6,7 +6,7 @@ export default defineEventHandler(async (event) => {
   const { email, password } = await readValidatedJson(event, registerSchema)
   // Before creating the user, so a missing APP_URL fails as a 500 instead of being logged as a mail error.
   const base = appUrl(event)
-  const user = createUser(email, await hashPassword(password))
+  const user = await createUser(email, await hashPassword(password))
   // Same reply for new and taken emails (no account enumeration); the mail tells the real owner which case it was.
   // Not awaited, so delivery time does not leak either; verification does not gate access, the user can resend from Bảo mật.
   const sending = Promise.resolve()

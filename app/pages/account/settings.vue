@@ -9,6 +9,12 @@ useHead({ title: 'Cài đặt tài khoản · MyRenewals' })
 
 const toast = useToast()
 const logout = useLogout()
+const colorMode = useColorMode()
+const themeOptions = [
+  { label: 'Theo hệ thống', value: 'system' },
+  { label: 'Sáng', value: 'light' },
+  { label: 'Tối', value: 'dark' },
+]
 const { data, error, refresh } = await useApiFetch<{ data: AccountDto }>('/api/account')
 
 const schema = z.object({
@@ -136,6 +142,26 @@ async function save() {
         <UButton type="submit" class="form-save-button" :loading="saving" :disabled="!canSubmit">Lưu cài đặt</UButton>
       </footer>
     </UForm>
+
+    <section class="form-section" aria-labelledby="settings-theme-title">
+      <div class="form-section-heading">
+        <span class="form-section-marker form-section-marker-blue" aria-hidden="true" />
+        <div>
+          <h2 id="settings-theme-title">Giao diện</h2>
+          <p>Mặc định tự động theo chế độ sáng/tối của thiết bị.</p>
+        </div>
+      </div>
+      <div class="form-grid">
+        <UFormField label="Chế độ hiển thị" class="form-field">
+          <ClientOnly>
+            <USelect v-model="colorMode.preference" :items="themeOptions" value-key="value" label-key="label" />
+            <template #fallback>
+              <USelect model-value="system" :items="themeOptions" value-key="value" label-key="label" disabled />
+            </template>
+          </ClientOnly>
+        </UFormField>
+      </div>
+    </section>
 
     <section class="form-section" aria-labelledby="settings-session-title">
       <div class="form-section-heading">

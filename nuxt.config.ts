@@ -1,6 +1,10 @@
 export default defineNuxtConfig({
   modules: ['@nuxt/ui', 'nuxt-auth-utils'],
-  ui: { colorMode: false },
+  colorMode: {
+    preference: 'system',
+    fallback: 'light',
+    classSuffix: '',
+  },
   css: ['~/assets/css/main.css'],
   runtimeConfig: {
     // 30 days; h3 also rejects older sealed sessions server-side, not only via cookie expiry.
@@ -30,7 +34,8 @@ export default defineNuxtConfig({
       title: 'MyRenewals',
       meta: [
         { name: 'description', content: 'Theo dõi chi phí định kỳ và các mốc gia hạn.' },
-        { name: 'theme-color', content: '#f4f7fa' },
+        { name: 'theme-color', content: '#f4f7fa', media: '(prefers-color-scheme: light)' },
+        { name: 'theme-color', content: '#0c1620', media: '(prefers-color-scheme: dark)' },
       ]
     }
   }

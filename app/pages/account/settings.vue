@@ -32,12 +32,20 @@ watch(data, (value) => {
 }, { immediate: true })
 
 const currencyOptions = computed(() => [...new Set([...pickerCurrencies, state.defaultCurrency])])
+const timezoneOptions = computed(() => buildTimezoneOptions(state.timezone))
 const currencyChanged = computed(() => !!data.value && state.defaultCurrency !== data.value.data.defaultCurrency)
 const capChanged = computed(() => !!data.value && state.monthlyCap !== (data.value.data.monthlyCap ?? ''))
+const isDirty = computed(() => !!data.value && (
+  state.timezone !== data.value.data.timezone
+  || currencyChanged.value
+  || capChanged.value
+))
+const canSubmit = computed(() => isDirty.value && Boolean(state.timezone.trim() && state.defaultCurrency))
 
 const form = useTemplateRef('form')
 const errorMessage = ref('')
 const saving = ref(false)
+useUnsavedChanges(() => isDirty.value, () => saving.value)
 
 async function save() {
   errorMessage.value = ''
@@ -89,10 +97,18 @@ async function save() {
           </div>
         </div>
         <div class="form-grid">
-          <UFormField label="Múi giờ tài khoản" name="timezone" required class="form-field">
-            <UInput v-model="state.timezone" autocomplete="off" placeholder="Asia/Ho_Chi_Minh" />
+          <UFormField label="Múi giờ tài khoản" name="timezone" class="form-field">
+            <USelectMenu
+              v-model="state.timezone"
+              :items="timezoneOptions"
+              value-key="value"
+              label-key="label"
+              :search-input="{ placeholder: 'Tìm theo tên hoặc GMT…' }"
+              placeholder="Chọn múi giờ"
+              class="w-full"
+            />
           </UFormField>
-          <UFormField label="Tiền tệ mặc định" name="defaultCurrency" required class="form-field">
+          <UFormField label="Tiền tệ mặc định" name="defaultCurrency" class="form-field">
             <USelect v-model="state.defaultCurrency" :items="currencyOptions" />
           </UFormField>
         </div>
@@ -117,9 +133,19 @@ async function save() {
       </section>
 
       <footer class="form-actions">
-        <UButton color="neutral" variant="outline" icon="i-lucide-log-out" class="form-cancel-button" @click="logout">Đăng xuất</UButton>
-        <UButton type="submit" class="form-save-button" :loading="saving">Lưu cài đặt</UButton>
+        <UButton type="submit" class="form-save-button" :loading="saving" :disabled="!canSubmit">Lưu cài đặt</UButton>
       </footer>
     </UForm>
+
+    <section class="form-section" aria-labelledby="settings-session-title">
+      <div class="form-section-heading">
+        <span class="form-section-marker" aria-hidden="true" />
+        <div>
+          <h2 id="settings-session-title">Phiên đăng nhập</h2>
+          <p>Đăng xuất khỏi tài khoản trên trình duyệt này.</p>
+        </div>
+      </div>
+      <UButton color="neutral" variant="outline" icon="i-lucide-log-out" @click="logout">Đăng xuất</UButton>
+    </section>
   </section>
 </template>

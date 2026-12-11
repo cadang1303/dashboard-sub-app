@@ -6,6 +6,7 @@ definePageMeta({ layout: 'auth' })
 useHead({ title: 'Quên mật khẩu · MyRenewals' })
 
 const state = reactive({ email: '' })
+const canSubmit = computed(() => Boolean(state.email.trim()))
 const submitting = ref(false)
 const sentMessage = ref('')
 const errorMessage = ref('')
@@ -34,9 +35,9 @@ async function submit() {
     <UAlert v-if="errorMessage" color="error" variant="subtle" :title="errorMessage" role="alert" />
     <p class="auth-message">Nhập email đã đăng ký, chúng tôi sẽ gửi liên kết đặt lại mật khẩu.</p>
     <UFormField label="Email" name="email" required>
-      <UInput v-model="state.email" type="email" autocomplete="email" class="w-full" />
+      <UInput v-model="state.email" type="email" autocomplete="email" spellcheck="false" class="w-full" />
     </UFormField>
-    <UButton type="submit" block :loading="submitting">Gửi liên kết</UButton>
+    <UButton type="submit" block :loading="submitting" :disabled="!canSubmit">Gửi liên kết</UButton>
   </UForm>
   <p class="auth-switch"><NuxtLink to="/login">Về trang đăng nhập</NuxtLink></p>
 </template>

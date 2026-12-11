@@ -19,6 +19,19 @@
   --surface-subtle: #eaf0f5;
   --font-heading: system-ui, sans-serif;
   --font-body: system-ui, sans-serif;
+  /* Lock Nuxt UI tokens to crisp light surfaces + dark text for high contrast regardless of OS theme. */
+  --ui-bg: var(--white);
+  --ui-bg-muted: var(--surface-subtle);
+  --ui-bg-elevated: var(--white);
+  --ui-bg-accented: #dce5ee;
+  --ui-text: var(--ink);
+  --ui-text-highlighted: var(--ink);
+  --ui-text-toned: var(--slate);
+  --ui-text-muted: var(--slate);
+  --ui-text-dimmed: #64748b;
+  --ui-border: var(--rule);
+  --ui-border-muted: var(--rule);
+  --ui-border-accented: #b7c6d4;
   font-family: var(--font-body);
   color: var(--ink);
   background: var(--frost);
@@ -29,12 +42,13 @@
 * { box-sizing: border-box; }
 html { min-width: 320px; background: var(--frost); }
 body { min-width: 320px; min-height: 100vh; margin: 0; overflow-x: clip; background: var(--frost); font-size: 16px; line-height: 1.5; }
-button, a { font: inherit; }
+button, a { font: inherit; touch-action: manipulation; }
+input, select, textarea { color-scheme: light; color: var(--ink); }
 /* Layered so Nuxt UI utilities (e.g. primary UButton rendered as <a>) can override the link color. */
 @layer base { a { color: var(--cobalt-deep); } }
 a:focus-visible, button:focus-visible, [tabindex="-1"]:focus-visible { outline: 2px solid var(--cobalt-deep); outline-offset: 3px; }
 h1, h2, h3, p { margin-top: 0; }
-h1, h2, h3 { color: var(--ink); font-family: var(--font-heading); }
+h1, h2, h3 { color: var(--ink); font-family: var(--font-heading); text-wrap: balance; }
 h1 { margin-bottom: 4px; font-size: 28px; font-weight: 600; line-height: 1.3; letter-spacing: -.03em; }
 h2 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.4; }
 .app-shell { min-height: 100vh; }
@@ -84,6 +98,8 @@ h2 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.4; }
 .limit-heading { margin: 0 0 7px; color: var(--slate); font-size: 15px; }
 .cap-track { height: 8px; margin: 17px 0 7px; overflow: hidden; border-radius: 99px; background: var(--surface-subtle); }
 .cap-fill { display: block; height: 100%; border-radius: inherit; background: var(--tide); }
+.cap-fill-at { background: var(--amber); }
+.cap-fill-over { background: var(--danger); }
 .cap-foot { display: flex; justify-content: space-between; gap: 12px; color: var(--slate); font-size: 13px; }
 .limit-note { margin: 8px 0 0; color: var(--slate); font-size: 12px; }
 .due-today { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 16px; min-height: 64px; margin-bottom: 16px; padding: 12px 16px; border-left: 3px solid var(--amber); background: #fff3e8; }
@@ -292,12 +308,22 @@ h2 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.4; }
 .form-actions a, .form-actions button { min-height: 44px; }
 .form-cancel-button { min-width: 112px; justify-content: center; }
 .form-save-button { min-width: 190px; justify-content: center; }
+.form-save-button:disabled,
+.form-save-button:disabled:hover,
+.auth-form button[type="submit"]:disabled,
+.auth-form button[type="submit"]:disabled:hover {
+  border: 1px solid var(--rule);
+  background: var(--surface-subtle);
+  color: var(--slate);
+  opacity: 1;
+  cursor: not-allowed;
+}
 
 @media (max-width: 767px) {
   .form-section { padding: 19px 0 21px; }
   .form-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .form-field-wide { grid-column: auto; }
-  .form-actions { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .form-actions { position: static; display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 12px; padding: 14px 0 0; background: transparent; backdrop-filter: none; }
   .form-cancel-button, .form-save-button { width: 100%; }
 }
 /* detail pages (records + upcoming) */

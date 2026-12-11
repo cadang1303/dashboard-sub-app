@@ -12,6 +12,7 @@ const notice = route.query.registered
     ? 'Đã đổi mật khẩu và đăng xuất mọi phiên. Hãy đăng nhập lại bằng mật khẩu mới.'
     : route.query.passwordReset ? 'Đã đặt lại mật khẩu. Hãy đăng nhập bằng mật khẩu mới.' : ''
 const state = reactive({ email: '', password: '' })
+const canSubmit = computed(() => Boolean(state.email.trim() && state.password))
 const errorMessage = ref('')
 const submitting = ref(false)
 
@@ -39,12 +40,12 @@ async function login() {
     <UAlert v-if="notice && !errorMessage" color="success" variant="subtle" :title="notice" role="status" />
     <UAlert v-if="errorMessage" color="error" variant="subtle" :title="errorMessage" role="alert" />
     <UFormField label="Email" name="email" required>
-      <UInput v-model="state.email" type="email" autocomplete="email" class="w-full" />
+      <UInput v-model="state.email" type="email" autocomplete="email" spellcheck="false" class="w-full" />
     </UFormField>
     <UFormField label="Mật khẩu" name="password" required>
       <UInput v-model="state.password" type="password" autocomplete="current-password" class="w-full" />
     </UFormField>
-    <UButton type="submit" block :loading="submitting">Đăng nhập</UButton>
+    <UButton type="submit" block :loading="submitting" :disabled="!canSubmit">Đăng nhập</UButton>
     <NuxtLink to="/forgot-password" class="auth-secondary-link">Quên mật khẩu?</NuxtLink>
   </UForm>
   <p class="auth-switch">Chưa có tài khoản? <NuxtLink to="/register">Đăng ký</NuxtLink></p>

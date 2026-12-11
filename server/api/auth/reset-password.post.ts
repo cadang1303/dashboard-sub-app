@@ -3,7 +3,7 @@ import { resetPassword } from '../../services/account-security'
 
 export default defineEventHandler(async (event) => {
   const { token, password } = await readValidatedJson(event, resetPasswordSchema)
-  resetPassword(token, await hashPassword(password))
+  await resetPassword(token, await hashPassword(password))
   setResponseStatus(event, 204)
   return null
 })

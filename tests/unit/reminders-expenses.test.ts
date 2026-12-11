@@ -3,7 +3,7 @@ import { useTestDb } from '../helpers/test-db'
 import { expenseCreateSchema } from '#shared/schemas/expenses'
 import { subscriptionCreateSchema } from '#shared/schemas/subscriptions'
 
-const db = await useTestDb('myr-rem-')
+const db = await useTestDb()
 const { createUser } = await import('../../server/services/auth')
 const subs = await import('../../server/services/subscriptions')
 const exp = await import('../../server/services/expenses')
@@ -34,63 +34,63 @@ describe('reminderInstant (OQ-08)', () => {
   })
 })
 
-describe('listReminders', () => {
-  const user = createUser('rem@example.test', 'x')!.id
-  const other = createUser('rem-other@example.test', 'x')!.id
+describe('listReminders', async () => {
+  const user = (await createUser('rem@example.test', 'x'))!.id
+  const other = (await createUser('rem-other@example.test', 'x'))!.id
   const add = (userId: string, o: Record<string, unknown>) => subs.createSubscription(userId, subscriptionCreateSchema.parse({
     name: 'S', amount: '100000', currency: 'VND', billingCycle: 'MONTHLY', nextBillingDate: '2025-03-25T00:00:00', reminderDays: 7, ...o,
   }), now)
-  add(other, { name: 'Not mine', nextBillingDate: '2025-03-21T00:00:00' })
-  add(user, { name: 'Due in 5, remind 7', nextBillingDate: '2025-03-25T09:00:00' })
-  add(user, { name: 'Overdue', nextBillingDate: '2025-03-19T09:00:00' })
-  add(user, { name: 'Remind tomorrow', nextBillingDate: '2025-03-28T09:00:00', reminderDays: 7 })
-  add(user, { name: 'Paused', nextBillingDate: '2025-03-21T09:00:00', status: 'PAUSED' })
-  const deleted = add(user, { name: 'Deleted', nextBillingDate: '2025-03-21T09:00:00' })
-  subs.deleteSubscription(user, deleted.id, now)
+  await add(other, { name: 'Not mine', nextBillingDate: '2025-03-21T00:00:00' })
+  await add(user, { name: 'Due in 5, remind 7', nextBillingDate: '2025-03-25T09:00:00' })
+  await add(user, { name: 'Overdue', nextBillingDate: '2025-03-19T09:00:00' })
+  await add(user, { name: 'Remind tomorrow', nextBillingDate: '2025-03-28T09:00:00', reminderDays: 7 })
+  await add(user, { name: 'Paused', nextBillingDate: '2025-03-21T09:00:00', status: 'PAUSED' })
+  const deleted = await add(user, { name: 'Deleted', nextBillingDate: '2025-03-21T09:00:00' })
+  await subs.deleteSubscription(user, deleted.id, now)
 
-  it('returns owner-scoped ACTIVE reminders whose time has passed, sorted by due instant', () => {
-    const result = listReminders(user, now)
+  it('returns owner-scoped ACTIVE reminders whose time has passed, sorted by due instant', async () => {
+    const result = await listReminders(user, now)
     expect(result.map((r) => [r.name, r.overdue])).toEqual([['Overdue', true], ['Due in 5, remind 7', false]])
   })
 
-  it('is computed on read, so repeated reads never duplicate a reminder', () => {
-    expect(listReminders(user, now)).toEqual(listReminders(user, now))
+  it('is computed on read, so repeated reads never duplicate a reminder', async () => {
+    expect(await listReminders(user, now)).toEqual(await listReminders(user, now))
   })
 })
 
-describe('expenses', () => {
-  const user = createUser('exp@example.test', 'x')!.id
-  const other = createUser('exp-other@example.test', 'x')!.id
+describe('expenses', async () => {
+  const user = (await createUser('exp@example.test', 'x'))!.id
+  const other = (await createUser('exp-other@example.test', 'x'))!.id
   const input = (o: Record<string, unknown> = {}) => expenseCreateSchema.parse({
     name: 'Sửa xe', amount: '250000', currency: 'VND', spentAt: '2025-03-10T08:00:00', ...o,
   })
 
-  it('creates, edits, soft-deletes and restores with audited history', () => {
-    const created = exp.createExpense(user, input(), now)
+  it('creates, edits, soft-deletes and restores with audited history', async () => {
+    const created = await exp.createExpense(user, input(), now)
     expect(created).toMatchObject({ amount: '250000', currency: 'VND', deletedAt: null })
-    expect(exp.updateExpense(user, created.id, { amount: '300000' }, now).amount).toBe('300000')
-    const deleted = exp.deleteExpense(user, created.id, now)
+    expect((await exp.updateExpense(user, created.id, { amount: '300000' }, now)).amount).toBe('300000')
+    const deleted = await exp.deleteExpense(user, created.id, now)
     expect(deleted.restorableUntil).not.toBeNull()
-    expect(() => exp.updateExpense(user, created.id, { name: 'x' }, now)).toThrow(/khôi phục/)
-    expect(exp.restoreExpense(user, created.id, now).deletedAt).toBeNull()
-    expect(exp.getExpenseHistory(user, created.id).map((e) => e.action)).toEqual(['RESTORE', 'DELETE', 'UPDATE', 'CREATE'])
+    await expect(exp.updateExpense(user, created.id, { name: 'x' }, now)).rejects.toThrow(/khôi phục/)
+    expect((await exp.restoreExpense(user, created.id, now)).deletedAt).toBeNull()
+    expect((await exp.getExpenseHistory(user, created.id)).map((e) => e.action)).toEqual(['RESTORE', 'DELETE', 'UPDATE', 'CREATE'])
   })
 
-  it('rejects a future spentAt and hides other owners’ records', () => {
-    expect(() => exp.createExpense(user, input({ spentAt: '2025-03-21T00:00:00' }), now)).toThrow(/Dữ liệu không hợp lệ/)
-    const mine = exp.createExpense(user, input({ name: 'Mine' }), now)
-    expect(() => exp.getExpense(other, mine.id, now)).toThrow(/Không tìm thấy/)
-    expect(exp.listExpenses(other, { page: 1, limit: 20, deleted: false }, now).data).toEqual([])
+  it('rejects a future spentAt and hides other owners’ records', async () => {
+    await expect(exp.createExpense(user, input({ spentAt: '2025-03-21T00:00:00' }), now)).rejects.toThrow(/Dữ liệu không hợp lệ/)
+    const mine = await exp.createExpense(user, input({ name: 'Mine' }), now)
+    await expect(exp.getExpense(other, mine.id, now)).rejects.toThrow(/Không tìm thấy/)
+    expect((await exp.listExpenses(other, { page: 1, limit: 20, deleted: false }, now)).data).toEqual([])
   })
 
   it('counts in the month of spentAt only', async () => {
-    const u = createUser('exp-month@example.test', 'x')!.id
-    exp.createExpense(u, input({ amount: '100000' }), now)
-    exp.createExpense(u, input({ amount: '999000', spentAt: '2025-02-28T23:00:00' }), now)
-    const removed = exp.createExpense(u, input({ amount: '5000' }), now)
-    exp.deleteExpense(u, removed.id, now)
+    const u = (await createUser('exp-month@example.test', 'x'))!.id
+    await exp.createExpense(u, input({ amount: '100000' }), now)
+    await exp.createExpense(u, input({ amount: '999000', spentAt: '2025-02-28T23:00:00' }), now)
+    const removed = await exp.createExpense(u, input({ amount: '5000' }), now)
+    await exp.deleteExpense(u, removed.id, now)
     const offline = async (): Promise<unknown> => { throw new Error('offline') }
     expect((await getBudgetSummary(u, now, offline)).expenseTotal).toBe('100000')
-    expect(exp.listExpenses(u, { page: 1, limit: 20, deleted: false, month: '2025-02' }, now).data.map((e) => e.amount)).toEqual(['999000'])
+    expect((await exp.listExpenses(u, { page: 1, limit: 20, deleted: false, month: '2025-02' }, now)).data.map((e) => e.amount)).toEqual(['999000'])
   })
 })

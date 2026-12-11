@@ -2,7 +2,7 @@
 
 ## 1. Decision summary
 
-For the MyRenewals MVP, use a **single Nuxt fullstack application with Nitro server routes, SQLite, and Drizzle ORM**. Nuxt UI v4 + Tailwind CSS v4 is approved for the design prototype only; its scorecard supports the human review, and production use requires explicit approval.
+For the MyRenewals MVP, use a **single Nuxt fullstack application with Nitro server routes, PostgreSQL (Neon), and Drizzle ORM**. Nuxt UI v4 + Tailwind CSS v4 is approved for the design prototype only; its scorecard supports the human review, and production use requires explicit approval.
 
 The prototype uses Nuxt UI because it is built for Nuxt, uses Reka UI and Tailwind Variants, and includes accessible typed components and dashboard layout primitives. This does not select a production UI framework.
 
@@ -18,12 +18,16 @@ The prototype uses Nuxt UI because it is built for Nuxt, uses Reka UI and Tailwi
 | Client state | Nuxt data composables | Avoid Pinia until a concrete need appears |
 | Validation | Zod | Explicit, reusable schemas; compatible with Nuxt UI Form Standard Schema |
 | Auth | `nuxt-auth-utils` | Sealed cookie sessions and password helpers |
-| Database | SQLite | No database service for a personal MVP |
+| Database | PostgreSQL 17 (Neon) | Vercel functions have no persistent disk; see §2.1 |
 | ORM | Drizzle ORM | SQL-like, typed schema/query API |
-| Driver | `better-sqlite3` | Supported SQLite driver; avoid Node's `node:sqlite` release-candidate API for now |
+| Driver | `pg` (node-postgres) | Interactive transactions and row locks over TCP to Neon, Docker and CI alike |
 | Migrations | Drizzle Kit | Generate and apply SQL migrations |
 | Tests | Vitest | Focus on domain logic and server behavior |
 | Icons | Lucide icon collection | Consistent icon style; bundle locally via `@iconify-json/lucide` |
+
+### 2.1 SQLite → PostgreSQL (2026-12)
+
+The MVP started on SQLite with `better-sqlite3`. Deploying to Vercel ruled it out: functions run as many short-lived instances with no persistent disk, so a database file cannot survive or be shared. The app moved to PostgreSQL only, on Neon (one Neon branch per pull request) with Docker `postgres:17` for the local smoke test and PGlite for unit tests. `pg` was chosen over Neon's serverless drivers: `neon-http` has no interactive transactions, and `neon-serverless` (WebSocket) cannot reach plain Docker Postgres. Data started empty; there was no SQLite data migration.
 
 **Version note:** The Nuxt UI release documentation lists v4.13.1, released 23 November 2026. Confirm the current version and Nuxt compatibility at implementation time, then commit the package lockfile. Do not blindly upgrade Nuxt or the rest of the stack just to adopt a newer UI patch.
 
@@ -68,17 +72,15 @@ NestJS is a good framework for larger APIs, teams, dependency injection, and ind
 
 The MVP still teaches backend fundamentals through Nitro: HTTP handlers, request parsing, validation, sessions, authorization, service boundaries, SQL, ORM access, migrations, error handling, and tests. Once this is stable, extracting the same API into NestJS becomes a focused comparison exercise rather than a prerequisite for shipping the product.
 
-## 7. Why SQLite instead of PostgreSQL?
+## 7. Why PostgreSQL (Neon)?
 
-SQLite stores data in a file and removes the need to run a database server for local development. This is well matched to a personal tracker with modest write volume. It also makes setup and local demonstration simpler.
+The MVP first used SQLite (a file, no server). Deployment to Vercel changed that: functions are many short-lived instances with no persistent disk, so the database must be a network service. Neon is managed Postgres with branching, which gives every pull request its own database.
 
 Trade-offs:
 
-- SQLite serializes writes; it is not the right choice for a high-write multi-tenant product.
-- Keep one app instance and one persistent database file.
-- Back up the database and test restore.
-- Do not put the SQLite file in an ephemeral deployment directory.
-- If multi-instance deployment, high write concurrency, or advanced operational needs arrive, migrate to PostgreSQL deliberately.
+- Local development and the smoke test need a Postgres server (Docker `postgres:17`); unit tests use in-process PGlite.
+- Migrations run in CI before deploy and must stay backward compatible with the running code.
+- Backups: Neon point-in-time restore; `pg_dump` for extra copies.
 
 ## 8. UI quality principles
 
@@ -112,5 +114,5 @@ If the project grows or the learning objective specifically requires NestJS:
 - Nuxt UI InputNumber: https://ui.nuxt.com/docs/components/input-number
 - Nuxt server directory and API handlers: https://nuxt.com/docs/4.x/directory-structure/server
 - Nuxt Auth Utils module and requirements: https://nuxt.com/modules/auth-utils
-- Drizzle SQLite driver support: https://orm.drizzle.team/docs/sqlite/get-started-sqlite
+- Drizzle PostgreSQL (node-postgres) support: https://orm.drizzle.team/docs/get-started-postgresql
 - Drizzle schema and migrations: https://orm.drizzle.team/docs/sql-schema-declaration

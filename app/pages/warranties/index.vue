@@ -5,21 +5,41 @@ import type { Paginated, WarrantyDto } from '#shared/types/domain'
 definePageMeta({ layout: 'dashboard' })
 useHead({ title: 'Bảo hành · MyRenewals' })
 
+const route = useRoute()
+const router = useRouter()
 const accountTimezone = useAccountTimezone()
-const page = ref(1)
+const defaultSort = 'warrantyEndsAt:asc'
+const qStr = (key: string, fallback = '') => typeof route.query[key] === 'string' ? route.query[key] as string : fallback
+const page = ref(Math.max(1, Number(qStr('page', '1')) || 1))
 const filters = reactive({
-  search: '',
-  sort: 'warrantyEndsAt:asc',
-  endFrom: '',
-  endTo: '',
-  purchaseFrom: '',
-  purchaseTo: '',
-  currency: 'ALL',
-  priceMin: '',
-  priceMax: '',
+  search: qStr('search'),
+  sort: qStr('sort', defaultSort),
+  endFrom: qStr('endFrom'),
+  endTo: qStr('endTo'),
+  purchaseFrom: qStr('purchaseFrom'),
+  purchaseTo: qStr('purchaseTo'),
+  currency: qStr('currency', 'ALL'),
+  priceMin: qStr('priceMin'),
+  priceMax: qStr('priceMax'),
 })
-const showAdvanced = ref(false)
+const showAdvanced = ref(Boolean(filters.endFrom || filters.endTo || filters.purchaseFrom || filters.purchaseTo || filters.currency !== 'ALL'))
 watch(filters, () => { page.value = 1 })
+watch([filters, page], () => {
+  const next: Record<string, string> = {}
+  if (page.value > 1) next.page = String(page.value)
+  if (filters.search) next.search = filters.search
+  if (filters.sort !== defaultSort) next.sort = filters.sort
+  if (filters.endFrom) next.endFrom = filters.endFrom
+  if (filters.endTo) next.endTo = filters.endTo
+  if (filters.purchaseFrom) next.purchaseFrom = filters.purchaseFrom
+  if (filters.purchaseTo) next.purchaseTo = filters.purchaseTo
+  if (filters.currency !== 'ALL') {
+    next.currency = filters.currency
+    if (filters.priceMin) next.priceMin = filters.priceMin
+    if (filters.priceMax) next.priceMax = filters.priceMax
+  }
+  router.replace({ query: next })
+})
 
 const sortOptions = [
   { label: 'Hết bảo hành sớm nhất', value: 'warrantyEndsAt:asc' },
@@ -161,7 +181,7 @@ const identity = (warranty: WarrantyDto) => [warranty.brand, warranty.model].fil
         <UTable :data="rows" :columns="columns" class="record-table">
           <template #name-cell="{ row }">
             <NuxtLink :to="`/warranties/${row.original.id}`" class="record-service-cell service-link">
-              <span class="service-initial" aria-hidden="true">{{ row.original.name.slice(0, 1) }}</span>
+              <span class="service-initial" aria-hidden="true">{{ row.original.name.slice(0, 1).toUpperCase() }}</span>
               <span class="service-copy">
                 <strong>{{ row.original.name }}</strong>
                 <small>{{ identity(row.original) }}</small>
@@ -191,7 +211,7 @@ const identity = (warranty: WarrantyDto) => [warranty.brand, warranty.model].fil
         <li v-for="warranty in rows" :key="warranty.id">
           <article class="record-card">
             <div class="record-card-heading">
-              <span class="service-initial" aria-hidden="true">{{ warranty.name.slice(0, 1) }}</span>
+              <span class="service-initial" aria-hidden="true">{{ warranty.name.slice(0, 1).toUpperCase() }}</span>
               <NuxtLink :to="`/warranties/${warranty.id}`" class="service-copy service-link">
                 <h2>{{ warranty.name }}</h2>
                 <small>{{ identity(warranty) }}</small>

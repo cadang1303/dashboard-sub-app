@@ -20,10 +20,13 @@ function isActive(to: string) {
 
 <template>
   <aside class="app-sidebar" aria-label="Không gian MyRenewals">
-    <NuxtLink class="sidebar-brand" to="/" aria-label="MyRenewals, về Tổng quan">
-      <span class="brand-mark" aria-hidden="true"><UIcon name="i-lucide-refresh-cw" /></span>
-      <span class="brand-name">MyRenewals</span>
-    </NuxtLink>
+    <div class="sidebar-top">
+      <NuxtLink class="sidebar-brand" to="/" aria-label="MyRenewals, về Tổng quan">
+        <span class="brand-mark" aria-hidden="true"><UIcon name="i-lucide-refresh-cw" /></span>
+        <span class="brand-name">MyRenewals</span>
+      </NuxtLink>
+      <LayoutThemeToggle />
+    </div>
 
     <nav class="primary-nav" aria-label="Điều hướng chính">
       <p class="nav-caption">Không gian của bạn</p>

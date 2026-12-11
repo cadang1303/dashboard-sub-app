@@ -82,7 +82,11 @@ const entityPaths: Record<string, string> = { SUBSCRIPTION: '/subscriptions', WA
               :aria-valuemax="100"
               :aria-valuetext="`Đã dùng ${formatMoney(budget.total, budget.currency)} trong hạn mức ${formatMoney(budget.cap, budget.currency)}`"
             >
-              <span class="cap-fill" :style="{ width: `${Math.min(100, capUsedPercent)}%` }" />
+              <span
+                class="cap-fill"
+                :class="budget.status === 'OVER' ? 'cap-fill-over' : budget.status === 'AT' ? 'cap-fill-at' : undefined"
+                :style="{ width: `${Math.min(100, capUsedPercent)}%` }"
+              />
             </div>
             <div class="cap-foot"><span>Đã dùng {{ capUsedPercent }}%</span><span>Còn {{ formatMoney(budget.remaining!, budget.currency) }}</span></div>
             <p class="limit-note">Gồm gói đang hoạt động và chi tiêu một lần trong tháng.</p>

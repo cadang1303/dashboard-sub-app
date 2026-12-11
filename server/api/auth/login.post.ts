@@ -3,7 +3,7 @@ import { findUserByEmail, toPublicUser } from '../../services/auth'
 
 export default defineEventHandler(async (event) => {
   const { email, password } = await readValidatedJson(event, loginSchema)
-  const user = findUserByEmail(email)
+  const user = await findUserByEmail(email)
   // Hash anyway for unknown emails so response time does not reveal which accounts exist.
   const valid = user ? await verifyPassword(user.passwordHash, password) : (await hashPassword(password), false)
   if (!user || !valid) {

@@ -4,5 +4,5 @@ import { renewSubscription } from '../../../services/subscriptions'
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event)
   const { renewedAt } = await readValidatedJson(event, subscriptionRenewSchema)
-  return { data: renewSubscription(userId, getRouterParam(event, 'id')!, renewedAt) }
+  return { data: await renewSubscription(userId, getRouterParam(event, 'id')!, renewedAt) }
 })

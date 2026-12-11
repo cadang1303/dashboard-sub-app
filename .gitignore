@@ -1,4 +1,4 @@
-# Local SQLite database and runtime files
+# Old local SQLite data (pre-PostgreSQL); keep it out of git
 .data/
 *.db-shm
 *.db-wal
@@ -7,6 +7,7 @@ node_modules
 .nuxt/
 .output/
 .env*
+!.env.example
 
 morkit/
 .morkit-lock.json

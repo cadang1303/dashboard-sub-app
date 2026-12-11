@@ -29,9 +29,9 @@ export function reminderInstant(nextBillingDate: string, recordTimezone: string,
  * In-app reminders computed on read: every ACTIVE subscription whose reminder time has passed, until it is renewed.
  * No delivery is recorded, so nothing can be reported as sent or sent twice; email/push are deferred.
  */
-export function listReminders(userId: string, now = new Date()): ReminderDto[] {
-  const accountTz = accountTimezone(userId)
-  return listActiveSubscriptions(userId)
+export async function listReminders(userId: string, now = new Date()): Promise<ReminderDto[]> {
+  const accountTz = await accountTimezone(userId)
+  return (await listActiveSubscriptions(userId))
     .flatMap((row) => {
       const timezone = row.timezone ?? accountTz
       const remindAt = reminderInstant(row.nextBillingDate, timezone, row.reminderDays, accountTz)

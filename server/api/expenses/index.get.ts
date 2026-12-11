@@ -3,5 +3,5 @@ import { listExpenses } from '../../services/expenses'
 
 export default defineEventHandler(async (event) => {
   const userId = await requireUserId(event)
-  return listExpenses(userId, readValidatedQuery(event, expenseListQuerySchema))
+  return await listExpenses(userId, readValidatedQuery(event, expenseListQuerySchema))
 })

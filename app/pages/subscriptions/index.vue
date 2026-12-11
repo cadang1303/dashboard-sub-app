@@ -5,22 +5,43 @@ import type { Paginated, SubscriptionDto } from '#shared/types/domain'
 definePageMeta({ layout: 'dashboard' })
 useHead({ title: 'Gói định kỳ · MyRenewals' })
 
+const route = useRoute()
+const router = useRouter()
 const accountTimezone = useAccountTimezone()
-const page = ref(1)
+const defaultSort = 'nextBillingDate:asc'
+const qStr = (key: string, fallback = '') => typeof route.query[key] === 'string' ? route.query[key] as string : fallback
+const page = ref(Math.max(1, Number(qStr('page', '1')) || 1))
 const filters = reactive({
-  search: '',
-  status: 'ALL',
-  sort: 'nextBillingDate:asc',
-  dueFrom: '',
-  dueTo: '',
-  startFrom: '',
-  startTo: '',
-  currency: 'ALL',
-  amountMin: '',
-  amountMax: '',
+  search: qStr('search'),
+  status: qStr('status', 'ALL'),
+  sort: qStr('sort', defaultSort),
+  dueFrom: qStr('dueFrom'),
+  dueTo: qStr('dueTo'),
+  startFrom: qStr('startFrom'),
+  startTo: qStr('startTo'),
+  currency: qStr('currency', 'ALL'),
+  amountMin: qStr('amountMin'),
+  amountMax: qStr('amountMax'),
 })
-const showAdvanced = ref(false)
+const showAdvanced = ref(Boolean(filters.dueFrom || filters.dueTo || filters.startFrom || filters.startTo || filters.currency !== 'ALL'))
 watch(filters, () => { page.value = 1 })
+watch([filters, page], () => {
+  const next: Record<string, string> = {}
+  if (page.value > 1) next.page = String(page.value)
+  if (filters.search) next.search = filters.search
+  if (filters.status !== 'ALL') next.status = filters.status
+  if (filters.sort !== defaultSort) next.sort = filters.sort
+  if (filters.dueFrom) next.dueFrom = filters.dueFrom
+  if (filters.dueTo) next.dueTo = filters.dueTo
+  if (filters.startFrom) next.startFrom = filters.startFrom
+  if (filters.startTo) next.startTo = filters.startTo
+  if (filters.currency !== 'ALL') {
+    next.currency = filters.currency
+    if (filters.amountMin) next.amountMin = filters.amountMin
+    if (filters.amountMax) next.amountMax = filters.amountMax
+  }
+  router.replace({ query: next })
+})
 
 const statusOptions = [{ label: 'Tất cả trạng thái', value: 'ALL' }, ...Object.entries(subscriptionStatusLabels).map(([value, label]) => ({ value, label }))]
 const sortOptions = [
@@ -165,7 +186,7 @@ function clearFilters() {
         <UTable :data="rows" :columns="columns" class="record-table">
           <template #name-cell="{ row }">
             <NuxtLink :to="`/subscriptions/${row.original.id}`" class="record-service-cell service-link">
-              <span class="service-initial" aria-hidden="true">{{ row.original.name.slice(0, 1) }}</span>
+              <span class="service-initial" aria-hidden="true">{{ row.original.name.slice(0, 1).toUpperCase() }}</span>
               <span class="service-copy">
                 <strong>{{ row.original.name }}</strong>
                 <small v-if="row.original.provider">{{ row.original.provider }}</small>
@@ -196,7 +217,7 @@ function clearFilters() {
         <li v-for="subscription in rows" :key="subscription.id">
           <article class="record-card">
             <div class="record-card-heading">
-              <span class="service-initial" aria-hidden="true">{{ subscription.name.slice(0, 1) }}</span>
+              <span class="service-initial" aria-hidden="true">{{ subscription.name.slice(0, 1).toUpperCase() }}</span>
               <NuxtLink :to="`/subscriptions/${subscription.id}`" class="service-copy service-link">
                 <h2>{{ subscription.name }}</h2>
                 <small v-if="subscription.provider">{{ subscription.provider }}</small>

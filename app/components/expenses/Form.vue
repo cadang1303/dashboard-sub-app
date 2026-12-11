@@ -51,6 +51,17 @@ const currencyOptions = [...new Set([...pickerCurrencies, state.currency])]
 const form = useTemplateRef('form')
 const errorMessage = ref('')
 const submitting = ref(false)
+const snapshot = () => JSON.stringify(Object.fromEntries(Object.entries(state).map(([k, v]) => [k, v instanceof CalendarDate ? v.toString() : v])))
+const initialSnapshot = snapshot()
+const isDirty = computed(() => snapshot() !== initialSnapshot)
+const requiredFilled = computed(() => Boolean(
+  state.name.trim()
+  && state.amount.trim()
+  && state.currency
+  && state.spentDate,
+))
+const canSubmit = computed(() => requiredFilled.value && (!initial || isDirty.value))
+useUnsavedChanges(() => isDirty.value, () => submitting.value)
 const fieldNames: Record<string, string> = { spentAt: 'spentDate' }
 
 async function onSubmit() {
@@ -107,7 +118,7 @@ async function onSubmit() {
           <UInput v-model="state.spentTime" type="time" />
         </UFormField>
         <UFormField label="Múi giờ bản ghi" name="timezone" :help="`Để trống để dùng múi giờ tài khoản (${accountTimezone}).`" class="form-field">
-          <UInput v-model="state.timezone" autocomplete="off" :placeholder="accountTimezone" />
+          <UInput v-model="state.timezone" autocomplete="off" spellcheck="false" :placeholder="accountTimezone" />
         </UFormField>
         <UFormField label="Ghi chú" name="notes" class="form-field form-field-wide">
           <UTextarea v-model="state.notes" :rows="3" placeholder="Thông tin thêm (không bắt buộc)" />
@@ -117,7 +128,7 @@ async function onSubmit() {
 
     <footer class="form-actions">
       <UButton :to="cancelTo" color="neutral" variant="outline" class="form-cancel-button">Hủy</UButton>
-      <UButton type="submit" class="form-save-button" :loading="submitting">{{ submitLabel }}</UButton>
+      <UButton type="submit" class="form-save-button" :loading="submitting" :disabled="!canSubmit">{{ submitLabel }}</UButton>
     </footer>
   </UForm>
 </template>

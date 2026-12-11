@@ -10,6 +10,7 @@ const token = String(useRoute().query.token ?? '')
 const schema = z.object({ password: passwordSchema, confirm: z.string() })
   .refine(value => value.password === value.confirm, { path: ['confirm'], message: 'Mật khẩu nhập lại không khớp.' })
 const state = reactive({ password: '', confirm: '' })
+const canSubmit = computed(() => Boolean(state.password && state.confirm))
 const submitting = ref(false)
 const invalid = ref(!token)
 const errorMessage = ref('')
@@ -44,7 +45,7 @@ async function submit() {
     <UFormField label="Nhập lại mật khẩu mới" name="confirm" required>
       <UInput v-model="state.confirm" type="password" autocomplete="new-password" class="w-full" />
     </UFormField>
-    <UButton type="submit" block :loading="submitting">Đặt lại mật khẩu</UButton>
+    <UButton type="submit" block :loading="submitting" :disabled="!canSubmit">Đặt lại mật khẩu</UButton>
   </UForm>
   <p class="auth-switch"><NuxtLink to="/login">Về trang đăng nhập</NuxtLink></p>
 </template>

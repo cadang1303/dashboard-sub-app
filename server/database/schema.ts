@@ -2,65 +2,26 @@ import { defaultTimezone } from '../../shared/constants'
 import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import {
+  bigint,
   check,
-  customType,
   index,
-  sqliteTable,
+  integer,
+  pgTable,
   text,
+  timestamp,
   uniqueIndex,
-} from 'drizzle-orm/sqlite-core'
-import { assertSQLiteInteger } from '../utils/money'
+} from 'drizzle-orm/pg-core'
+import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 
-const safeInteger = customType<{
-  data: number
-  driverData: bigint | number
-}>({
-  dataType: () => 'integer',
-  fromDriver(value) {
-    const result = Number(value)
-    if (!Number.isSafeInteger(result)) {
-      throw new RangeError('SQLite integer is outside the safe number range')
-    }
-    return result
-  },
-  toDriver(value) {
-    if (!Number.isSafeInteger(value)) {
-      throw new RangeError('SQLite integer is outside the safe number range')
-    }
-    return BigInt(value)
-  },
-})
+// Money in minor units: Postgres bigint read back as JS BigInt, never a lossy number.
+const moneyInteger = (name: string) => bigint(name, { mode: 'bigint' })
+// Instants are timestamptz; wall-clock dates stay text in the record's time zone (see wallClock).
+const instant = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' })
+// Local wall-clock datetime, validated by localDateTimeSchema; the CHECK guards writes that bypass it.
+const wallClockCheck = (name: string, column: AnyPgColumn) =>
+  check(name, sql`${column} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$'`)
 
-const moneyInteger = customType<{
-  data: bigint
-  driverData: bigint | number
-}>({
-  dataType: () => 'integer',
-  fromDriver(value) {
-    if (typeof value === 'number' && !Number.isSafeInteger(value)) {
-      throw new RangeError('SQLite money integer was returned outside the safe JS range')
-    }
-    return assertSQLiteInteger(BigInt(value))
-  },
-  toDriver: assertSQLiteInteger,
-})
-
-const timestampMs = customType<{
-  data: Date
-  driverData: bigint | number
-}>({
-  dataType: () => 'integer',
-  fromDriver(value) {
-    const milliseconds = Number(value)
-    if (!Number.isSafeInteger(milliseconds)) {
-      throw new RangeError('SQLite timestamp is outside the safe number range')
-    }
-    return new Date(milliseconds)
-  },
-  toDriver: (value) => BigInt(value.getTime()),
-})
-
-export const users = sqliteTable(
+export const users = pgTable(
   'users',
   {
     id: text('id').primaryKey().$defaultFn(() => randomUUID()),
@@ -69,24 +30,27 @@ export const users = sqliteTable(
     passwordHash: text('password_hash').notNull(),
     timezone: text('timezone').notNull().default(defaultTimezone),
     defaultCurrency: text('default_currency').notNull().default('VND'),
-    // Single monthly cap in defaultCurrency minor units; null means no cap. Positivity is validated by the API (a CHECK here would force a users table rebuild).
+    // Single monthly cap in defaultCurrency minor units; null means no cap.
     monthlyCapMinor: moneyInteger('monthly_cap_minor'),
-    emailVerifiedAt: timestampMs('email_verified_at'),
+    emailVerifiedAt: instant('email_verified_at'),
     // Bumped by change-password; sessions sealed with an older value are rejected (revokes every session).
-    sessionVersion: safeInteger('session_version').notNull().default(0),
-    createdAt: timestampMs('created_at')
+    sessionVersion: integer('session_version').notNull().default(0),
+    // Last "email already has an account" notice; claimed with a conditional UPDATE so the cooldown holds across instances.
+    existsNoticeAt: instant('exists_notice_at'),
+    createdAt: instant('created_at')
       .notNull()
       .$defaultFn(() => new Date()),
-    updatedAt: timestampMs('updated_at')
+    updatedAt: instant('updated_at')
       .notNull()
       .$defaultFn(() => new Date()),
   },
   (table) => [
-    uniqueIndex('users_email_unique').on(sql`${table.email} COLLATE NOCASE`),
+    uniqueIndex('users_email_unique').on(sql`lower(${table.email})`),
+    check('users_monthly_cap_positive', sql`${table.monthlyCapMinor} IS NULL OR ${table.monthlyCapMinor} > 0`),
   ],
 )
 
-export const subscriptions = sqliteTable(
+export const subscriptions = pgTable(
   'subscriptions',
   {
     id: text('id').primaryKey().$defaultFn(() => randomUUID()),
@@ -109,13 +73,13 @@ export const subscriptions = sqliteTable(
     })
       .notNull()
       .default('ACTIVE'),
-    deletedAt: timestampMs('deleted_at'),
-    reminderDays: safeInteger('reminder_days').notNull().default(7),
+    deletedAt: instant('deleted_at'),
+    reminderDays: integer('reminder_days').notNull().default(7),
     notes: text('notes'),
-    createdAt: timestampMs('created_at')
+    createdAt: instant('created_at')
       .notNull()
       .$defaultFn(() => new Date()),
-    updatedAt: timestampMs('updated_at')
+    updatedAt: instant('updated_at')
       .notNull()
       .$defaultFn(() => new Date()),
   },
@@ -143,10 +107,12 @@ export const subscriptions = sqliteTable(
       'subscriptions_reminder_days_range',
       sql`${table.reminderDays} >= 0 AND ${table.reminderDays} <= 90`,
     ),
+    wallClockCheck('subscriptions_next_billing_date_format', table.nextBillingDate),
+    wallClockCheck('subscriptions_started_at_format', table.startedAt),
   ],
 )
 
-export const warranties = sqliteTable(
+export const warranties = pgTable(
   'warranties',
   {
     id: text('id').primaryKey().$defaultFn(() => randomUUID()),
@@ -160,16 +126,16 @@ export const warranties = sqliteTable(
     purchaseDate: text('purchase_date').notNull(),
     warrantyEndsAt: text('warranty_ends_at').notNull(),
     timezone: text('timezone'),
-    deletedAt: timestampMs('deleted_at'),
+    deletedAt: instant('deleted_at'),
     purchasePriceMinor: moneyInteger('purchase_price_minor'),
     currency: text('currency'),
     seller: text('seller'),
     serialNumber: text('serial_number'),
     notes: text('notes'),
-    createdAt: timestampMs('created_at')
+    createdAt: instant('created_at')
       .notNull()
       .$defaultFn(() => new Date()),
-    updatedAt: timestampMs('updated_at')
+    updatedAt: instant('updated_at')
       .notNull()
       .$defaultFn(() => new Date()),
   },
@@ -194,10 +160,12 @@ export const warranties = sqliteTable(
       'warranties_date_order',
       sql`${table.warrantyEndsAt} >= ${table.purchaseDate}`,
     ),
+    wallClockCheck('warranties_purchase_date_format', table.purchaseDate),
+    wallClockCheck('warranties_ends_at_format', table.warrantyEndsAt),
   ],
 )
 
-export const expenses = sqliteTable(
+export const expenses = pgTable(
   'expenses',
   {
     id: text('id').primaryKey().$defaultFn(() => randomUUID()),
@@ -211,11 +179,11 @@ export const expenses = sqliteTable(
     spentAt: text('spent_at').notNull(),
     timezone: text('timezone'),
     notes: text('notes'),
-    deletedAt: timestampMs('deleted_at'),
-    createdAt: timestampMs('created_at')
+    deletedAt: instant('deleted_at'),
+    createdAt: instant('created_at')
       .notNull()
       .$defaultFn(() => new Date()),
-    updatedAt: timestampMs('updated_at')
+    updatedAt: instant('updated_at')
       .notNull()
       .$defaultFn(() => new Date()),
   },
@@ -223,10 +191,11 @@ export const expenses = sqliteTable(
     index('expenses_user_spent_idx').on(table.userId, table.spentAt),
     check('expenses_amount_positive', sql`${table.amountMinor} > 0`),
     check('expenses_currency_length', sql`length(${table.currency}) = 3`),
+    wallClockCheck('expenses_spent_at_format', table.spentAt),
   ],
 )
 
-export const auditEvents = sqliteTable(
+export const auditEvents = pgTable(
   'audit_events',
   {
     id: text('id').primaryKey().$defaultFn(() => randomUUID()),
@@ -241,9 +210,11 @@ export const auditEvents = sqliteTable(
     action: text('action').notNull(),
     beforeJson: text('before_json'),
     afterJson: text('after_json'),
-    occurredAt: timestampMs('occurred_at')
+    occurredAt: instant('occurred_at')
       .notNull()
       .$defaultFn(() => new Date()),
+    // Insertion order, the tie-break for events in the same millisecond.
+    seq: bigint('seq', { mode: 'number' }).generatedAlwaysAsIdentity(),
   },
   (table) => [
     index('audit_events_user_entity_time_idx').on(
@@ -255,7 +226,7 @@ export const auditEvents = sqliteTable(
   ],
 )
 
-export const authTokens = sqliteTable(
+export const authTokens = pgTable(
   'auth_tokens',
   {
     id: text('id').primaryKey().$defaultFn(() => randomUUID()),
@@ -266,9 +237,9 @@ export const authTokens = sqliteTable(
       enum: ['EMAIL_VERIFICATION', 'PASSWORD_RESET'],
     }).notNull(),
     tokenHash: text('token_hash').notNull(),
-    expiresAt: timestampMs('expires_at').notNull(),
-    consumedAt: timestampMs('consumed_at'),
-    createdAt: timestampMs('created_at')
+    expiresAt: instant('expires_at').notNull(),
+    consumedAt: instant('consumed_at'),
+    createdAt: instant('created_at')
       .notNull()
       .$defaultFn(() => new Date()),
   },
@@ -286,14 +257,14 @@ export const authTokens = sqliteTable(
   ],
 )
 
-export const fxRates = sqliteTable(
+export const fxRates = pgTable(
   'fx_rates',
   {
     id: text('id').primaryKey().$defaultFn(() => randomUUID()),
     baseCurrency: text('base_currency').notNull(),
     quoteCurrency: text('quote_currency').notNull(),
     rate: text('rate').notNull(),
-    observedAt: timestampMs('observed_at').notNull(),
+    observedAt: instant('observed_at').notNull(),
   },
   (table) => [
     uniqueIndex('fx_rates_pair_unique').on(

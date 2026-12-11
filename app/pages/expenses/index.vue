@@ -4,15 +4,26 @@ import type { ExpenseDto, Paginated } from '#shared/types/domain'
 definePageMeta({ layout: 'dashboard' })
 useHead({ title: 'Chi tiêu · MyRenewals' })
 
-const search = ref('')
-const month = ref('')
-const page = ref(1)
+const route = useRoute()
+const router = useRouter()
+const qStr = (key: string) => typeof route.query[key] === 'string' ? route.query[key] as string : ''
+const search = ref(qStr('search'))
+const month = ref(qStr('month'))
+const page = ref(Math.max(1, Number(qStr('page') || '1') || 1))
 watch([search, month], () => { page.value = 1 })
+watch([search, month, page], () => {
+  const next: Record<string, string> = {}
+  if (page.value > 1) next.page = String(page.value)
+  if (search.value) next.search = search.value
+  if (month.value) next.month = month.value
+  router.replace({ query: next })
+})
 
 const { data, status, error, refresh } = await useApiFetch<Paginated<ExpenseDto>>('/api/expenses', {
   query: computed(() => ({ search: search.value.trim() || undefined, month: month.value || undefined, page: page.value })),
 })
 const items = computed(() => data.value?.data ?? [])
+const totalItems = computed(() => data.value?.meta.totalItems ?? 0)
 </script>
 
 <template>
@@ -42,6 +53,11 @@ const items = computed(() => data.value?.data ?? [])
         <UInput id="expense-month" v-model="month" type="month" />
       </div>
     </section>
+
+    <div class="list-summary" role="status" aria-live="polite">
+      <strong>{{ totalItems }}</strong>
+      <span>khoản chi</span>
+    </div>
 
     <div v-if="error" class="deleted-state" role="alert">
       <p>Không tải được danh sách.</p>

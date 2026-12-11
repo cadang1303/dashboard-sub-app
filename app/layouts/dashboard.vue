@@ -15,6 +15,7 @@ const pageTitle = computed(() => titles.find(([prefix]) => route.path.startsWith
           <span>MyRenewals</span>
         </NuxtLink>
         <span class="mobile-page-title">{{ pageTitle }}</span>
+        <LayoutThemeToggle />
         <UButton to="/account/settings" icon="i-lucide-user-round-cog" color="neutral" variant="ghost" aria-label="Cài đặt tài khoản" />
       </header>
       <main id="mainContent" class="app-content" tabindex="-1">

@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, isNotNull, isNull, lte, sql, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gte, ilike, isNotNull, isNull, lte, sql, type SQL } from 'drizzle-orm'
 import { restoreWindowDays } from '#shared/constants'
 import type { AuditEventDto, Paginated, WarrantyDto } from '#shared/types/domain'
 import type { WarrantyCreateInput, WarrantyListQuery, WarrantyPatchInput } from '#shared/schemas/warranties'
@@ -7,7 +7,7 @@ import { warranties } from '../database/schema'
 import { getWarrantyState, isRestoreEligible, restorableUntil } from '../utils/date'
 import { minorUnitsToDecimalString } from '../utils/money'
 import { fail, invalidField } from '../utils/errors'
-import { accountTimezone, assertNotFuture, audit, getHistory, toMinor, type AuditAction, type Tx } from './records'
+import { accountTimezone, assertNotFuture, audit, escapeLike, getHistory, toMinor, type AuditAction, type Tx } from './records'
 
 type Row = typeof warranties.$inferSelect
 
@@ -37,14 +37,15 @@ export function toWarrantyDto(row: Row, timezone: string, now = new Date()): War
   }
 }
 
-function findOwned(userId: string, id: string): Row {
-  return db.select().from(warranties)
-    .where(and(eq(warranties.id, id), eq(warranties.userId, userId))).get()
-    ?? fail(404, 'NOT_FOUND', 'Không tìm thấy bảo hành.')
+/** Inside a transaction the row is locked, so a concurrent change waits and then sees this one's result. */
+async function findOwned(userId: string, id: string, tx?: Tx): Promise<Row> {
+  const query = (tx ?? db).select().from(warranties).where(and(eq(warranties.id, id), eq(warranties.userId, userId)))
+  const [row] = tx ? await query.for('update') : await query
+  return row ?? fail(404, 'NOT_FOUND', 'Không tìm thấy bảo hành.')
 }
 
-function findEditable(userId: string, id: string): Row {
-  const row = findOwned(userId, id)
+async function findEditable(userId: string, id: string, tx?: Tx): Promise<Row> {
+  const row = await findOwned(userId, id, tx)
   if (row.deletedAt) fail(409, 'RECORD_DELETED', 'Bảo hành đã bị xóa; khôi phục trước khi thay đổi.')
   return row
 }
@@ -58,21 +59,20 @@ function validate(values: { purchaseDate: string, warrantyEndsAt: string, purcha
   return toMinor(values.purchasePrice, values.currency, 'purchasePrice')
 }
 
-function write(tx: Tx, userId: string, id: string, action: AuditAction, before: WarrantyDto | null, set: Partial<typeof warranties.$inferInsert>, timezone: string, now: Date): WarrantyDto {
-  const row = tx.update(warranties).set({ ...set, updatedAt: now })
-    .where(and(eq(warranties.id, id), eq(warranties.userId, userId))).returning().get()!
-  const after = toWarrantyDto(row, timezone, now)
-  audit(tx, userId, 'WARRANTY', id, action, before, after, now)
+async function write(tx: Tx, userId: string, id: string, action: AuditAction, before: WarrantyDto | null, set: Partial<typeof warranties.$inferInsert>, timezone: string, now: Date): Promise<WarrantyDto> {
+  const [row] = await tx.update(warranties).set({ ...set, updatedAt: now })
+    .where(and(eq(warranties.id, id), eq(warranties.userId, userId))).returning()
+  const after = toWarrantyDto(row!, timezone, now)
+  await audit(tx, userId, 'WARRANTY', id, action, before, after, now)
   return after
 }
 
-export function listWarranties(userId: string, query: WarrantyListQuery, now = new Date()): Paginated<WarrantyDto> {
+export async function listWarranties(userId: string, query: WarrantyListQuery, now = new Date()): Promise<Paginated<WarrantyDto>> {
   const t = warranties
   const filters: (SQL | undefined)[] = [
     eq(t.userId, userId),
     query.deleted ? isNotNull(t.deletedAt) : isNull(t.deletedAt),
-    // shortcut: SQLite lower() folds ASCII only; add a normalized name column if users report misses.
-    query.search ? sql`instr(lower(${t.name}), lower(${query.search})) > 0` : undefined,
+    query.search ? ilike(t.name, `%${escapeLike(query.search)}%`) : undefined,
     query.currency ? eq(t.currency, query.currency) : undefined,
     query.priceMin && query.currency ? gte(t.purchasePriceMinor, toMinor(query.priceMin, query.currency, 'priceMin')) : undefined,
     query.priceMax && query.currency ? lte(t.purchasePriceMinor, toMinor(query.priceMax, query.currency, 'priceMax')) : undefined,
@@ -83,14 +83,14 @@ export function listWarranties(userId: string, query: WarrantyListQuery, now = n
   ]
   const where = and(...filters.filter(Boolean))
   const order = query.sortOrder === 'desc' ? desc : asc
-  const sortColumn = { warrantyEndsAt: t.warrantyEndsAt, name: sql`${t.name} COLLATE NOCASE`, createdAt: t.createdAt }[query.sortBy]
-  const timezone = accountTimezone(userId)
+  const sortColumn = { warrantyEndsAt: t.warrantyEndsAt, name: sql`lower(${t.name})`, createdAt: t.createdAt }[query.sortBy]
+  const timezone = await accountTimezone(userId)
 
-  const totalItems = db.select({ n: count() }).from(t).where(where).get()?.n ?? 0
-  const rows = db.select().from(t).where(where)
+  const [total] = await db.select({ n: count() }).from(t).where(where)
+  const totalItems = total?.n ?? 0
+  const rows = await db.select().from(t).where(where)
     .orderBy(order(sortColumn), asc(t.id))
     .limit(query.limit).offset((query.page - 1) * query.limit)
-    .all()
 
   return {
     data: rows.map((row) => toWarrantyDto(row, timezone, now)),
@@ -98,58 +98,64 @@ export function listWarranties(userId: string, query: WarrantyListQuery, now = n
   }
 }
 
-export function getWarranty(userId: string, id: string, now = new Date()): WarrantyDto {
-  return toWarrantyDto(findOwned(userId, id), accountTimezone(userId), now)
+export async function getWarranty(userId: string, id: string, now = new Date()): Promise<WarrantyDto> {
+  return toWarrantyDto(await findOwned(userId, id), await accountTimezone(userId), now)
 }
 
-export function createWarranty(userId: string, input: WarrantyCreateInput, now = new Date()): WarrantyDto {
-  const timezone = accountTimezone(userId)
+export async function createWarranty(userId: string, input: WarrantyCreateInput, now = new Date()): Promise<WarrantyDto> {
+  const timezone = await accountTimezone(userId)
   const { purchasePrice = null, currency = null, ...fields } = input
   const purchasePriceMinor = validate({ ...input, purchasePrice, currency, timezone: input.timezone ?? timezone }, now)
 
-  return db.transaction((tx) => {
-    const row = tx.insert(warranties)
+  return db.transaction(async (tx) => {
+    const [row] = await tx.insert(warranties)
       .values({ ...fields, currency, purchasePriceMinor, userId, createdAt: now, updatedAt: now })
-      .returning().get()
-    const dto = toWarrantyDto(row, timezone, now)
-    audit(tx, userId, 'WARRANTY', row.id, 'CREATE', null, dto, now)
+      .returning()
+    const dto = toWarrantyDto(row!, timezone, now)
+    await audit(tx, userId, 'WARRANTY', row!.id, 'CREATE', null, dto, now)
     return dto
   })
 }
 
-export function updateWarranty(userId: string, id: string, patch: WarrantyPatchInput, now = new Date()): WarrantyDto {
-  const current = findEditable(userId, id)
-  const timezone = accountTimezone(userId)
-  const before = toWarrantyDto(current, timezone, now)
-  const { purchasePrice, ...fields } = patch
-  const merged = {
-    purchaseDate: patch.purchaseDate ?? current.purchaseDate,
-    warrantyEndsAt: patch.warrantyEndsAt ?? current.warrantyEndsAt,
-    purchasePrice: purchasePrice === undefined ? before.purchasePrice : purchasePrice,
-    currency: patch.currency === undefined ? current.currency : patch.currency,
-    timezone: (patch.timezone === undefined ? current.timezone : patch.timezone) ?? timezone,
-  }
-  const purchasePriceMinor = validate(merged, now)
-  return db.transaction((tx) => write(tx, userId, id, 'UPDATE', before, { ...fields, purchasePriceMinor }, timezone, now))
+export async function updateWarranty(userId: string, id: string, patch: WarrantyPatchInput, now = new Date()): Promise<WarrantyDto> {
+  const timezone = await accountTimezone(userId)
+  return db.transaction(async (tx) => {
+    const current = await findEditable(userId, id, tx)
+    const before = toWarrantyDto(current, timezone, now)
+    const { purchasePrice, ...fields } = patch
+    const merged = {
+      purchaseDate: patch.purchaseDate ?? current.purchaseDate,
+      warrantyEndsAt: patch.warrantyEndsAt ?? current.warrantyEndsAt,
+      purchasePrice: purchasePrice === undefined ? before.purchasePrice : purchasePrice,
+      currency: patch.currency === undefined ? current.currency : patch.currency,
+      timezone: (patch.timezone === undefined ? current.timezone : patch.timezone) ?? timezone,
+    }
+    const purchasePriceMinor = validate(merged, now)
+    return write(tx, userId, id, 'UPDATE', before, { ...fields, purchasePriceMinor }, timezone, now)
+  })
 }
 
 /** Soft delete only; DELETED is a lifecycle flag separate from the derived EXPIRED state. */
-export function deleteWarranty(userId: string, id: string, now = new Date()): WarrantyDto {
-  const timezone = accountTimezone(userId)
-  const before = toWarrantyDto(findEditable(userId, id), timezone, now)
-  return db.transaction((tx) => write(tx, userId, id, 'DELETE', before, { deletedAt: now }, timezone, now))
+export async function deleteWarranty(userId: string, id: string, now = new Date()): Promise<WarrantyDto> {
+  const timezone = await accountTimezone(userId)
+  return db.transaction(async (tx) => {
+    const before = toWarrantyDto(await findEditable(userId, id, tx), timezone, now)
+    return write(tx, userId, id, 'DELETE', before, { deletedAt: now }, timezone, now)
+  })
 }
 
-export function restoreWarranty(userId: string, id: string, now = new Date()): WarrantyDto {
-  const current = findOwned(userId, id)
-  if (!current.deletedAt) fail(409, 'NOT_DELETED', 'Bảo hành chưa bị xóa.')
-  if (!isRestoreEligible(current.deletedAt, now)) fail(409, 'RESTORE_WINDOW_EXPIRED', `Đã quá ${restoreWindowDays} ngày nên không thể khôi phục.`)
-  const timezone = accountTimezone(userId)
-  const before = toWarrantyDto(current, timezone, now)
-  return db.transaction((tx) => write(tx, userId, id, 'RESTORE', before, { deletedAt: null }, timezone, now))
+export async function restoreWarranty(userId: string, id: string, now = new Date()): Promise<WarrantyDto> {
+  const timezone = await accountTimezone(userId)
+  return db.transaction(async (tx) => {
+    const current = await findOwned(userId, id, tx)
+    if (!current.deletedAt) fail(409, 'NOT_DELETED', 'Bảo hành chưa bị xóa.')
+    if (!isRestoreEligible(current.deletedAt, now)) fail(409, 'RESTORE_WINDOW_EXPIRED', `Đã quá ${restoreWindowDays} ngày nên không thể khôi phục.`)
+    const before = toWarrantyDto(current, timezone, now)
+    return write(tx, userId, id, 'RESTORE', before, { deletedAt: null }, timezone, now)
+  })
 }
 
-export function getWarrantyHistory(userId: string, id: string): AuditEventDto[] {
-  findOwned(userId, id)
+export async function getWarrantyHistory(userId: string, id: string): Promise<AuditEventDto[]> {
+  await findOwned(userId, id)
   return getHistory(userId, 'WARRANTY', id)
 }

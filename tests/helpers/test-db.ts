@@ -1,18 +1,16 @@
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
-import { afterAll } from 'vitest'
+import { PGlite } from '@electric-sql/pglite'
+import { drizzle } from 'drizzle-orm/pglite'
+import { migrate } from 'drizzle-orm/pglite/migrator'
+import { afterAll, vi } from 'vitest'
+import * as schema from '../../server/database/schema'
 
-/** Points the app database at a fresh migrated temp file for this test file; call before importing services. */
-export async function useTestDb(prefix: string) {
-  const dir = mkdtempSync(join(tmpdir(), prefix))
-  process.env.DATABASE_PATH = join(dir, 'test.db')
-  const { db } = await import('../../server/database')
-  migrate(db, { migrationsFolder: join(import.meta.dirname, '../../drizzle') })
-  afterAll(() => {
-    db.$client.close()
-    rmSync(dir, { recursive: true, force: true })
-  })
+/** Gives this test file its own fresh, migrated in-process Postgres; call before importing services. */
+export async function useTestDb() {
+  const client = new PGlite()
+  const db = drizzle({ client, schema })
+  await migrate(db, { migrationsFolder: join(import.meta.dirname, '../../drizzle') })
+  vi.doMock('../../server/database', () => ({ db }))
+  afterAll(() => client.close())
   return db
 }

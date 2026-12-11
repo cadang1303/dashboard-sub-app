@@ -28,6 +28,7 @@ async function resend() {
 const schema = z.object({ currentPassword: z.string().min(1, 'Nhập mật khẩu hiện tại.'), newPassword: passwordSchema, confirm: z.string() })
   .refine(value => value.newPassword === value.confirm, { path: ['confirm'], message: 'Mật khẩu nhập lại không khớp.' })
 const state = reactive({ currentPassword: '', newPassword: '', confirm: '' })
+const canSubmit = computed(() => Boolean(state.currentPassword && state.newPassword && state.confirm))
 const form = useTemplateRef('form')
 const saving = ref(false)
 const errorMessage = ref('')
@@ -94,7 +95,7 @@ async function changePassword() {
         </div>
       </section>
       <footer class="form-actions">
-        <UButton type="submit" class="form-save-button" :loading="saving">Đổi mật khẩu</UButton>
+        <UButton type="submit" class="form-save-button" :loading="saving" :disabled="!canSubmit">Đổi mật khẩu</UButton>
       </footer>
     </UForm>
   </section>

@@ -1,28 +1,16 @@
-import { defaultDatabasePath } from '../../shared/constants'
-import Database from 'better-sqlite3'
-import { drizzle } from 'drizzle-orm/better-sqlite3'
-import { mkdirSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { attachDatabasePool } from '@vercel/functions'
+import { drizzle } from 'drizzle-orm/node-postgres'
+import pg from 'pg'
 import * as schema from './schema'
 
-// Set DATABASE_PATH in the process environment for local and production runs.
-// The default path is relative to the application's working directory.
-const databasePath = resolve(
-  process.env.DATABASE_PATH || defaultDatabasePath,
-)
+if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set')
 
-mkdirSync(dirname(databasePath), { recursive: true })
+// shortcut: 5 connections per function instance (Neon's pooler multiplexes them); raise if requests queue on the pool.
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5, connectionTimeoutMillis: 5000 })
+// Without a listener, an idle connection closed by Neon (auto-suspend, pooler) is an uncaught error that kills the process.
+pool.on('error', (error) => console.error('[db] idle client error:', error.message))
+// Releases idle connections before a Vercel function is suspended; no-op elsewhere.
+attachDatabasePool(pool)
 
-const sqlite = new Database(databasePath)
-
-// WAL supports read/write coexistence. Foreign keys must be enabled explicitly
-// so ON DELETE CASCADE and other FK constraints are enforced by SQLite.
-sqlite.pragma('journal_mode = WAL')
-sqlite.pragma('foreign_keys = ON')
-sqlite.pragma('busy_timeout = 5000')
-// Preserve 64-bit SQLite money integers; schema custom types map bounded
-// counters/timestamps back to safe JS values.
-sqlite.defaultSafeIntegers(true)
-
-export const db = drizzle(sqlite, { schema })
+export const db = drizzle({ client: pool, schema })
 export type DatabaseClient = typeof db

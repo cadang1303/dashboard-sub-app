@@ -1,11 +1,11 @@
 const decimalPattern = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/
-export const minSqliteInteger = -(1n << 63n)
-export const maxSqliteInteger = (1n << 63n) - 1n
+export const minInt64 = -(1n << 63n)
+export const maxInt64 = (1n << 63n) - 1n
 
-export function assertSQLiteInteger(value: bigint): bigint {
-  if (value < minSqliteInteger || value > maxSqliteInteger) {
+export function assertInt64(value: bigint): bigint {
+  if (value < minInt64 || value > maxInt64) {
     throw new RangeError(
-      `Minor-unit amount is outside SQLite's signed 64-bit integer range (${minSqliteInteger} to ${maxSqliteInteger})`,
+      `Minor-unit amount is outside the signed 64-bit integer range (${minInt64} to ${maxInt64})`,
     )
   }
   return value
@@ -56,14 +56,14 @@ export function parseDecimalToMinorUnits(
   const scale = 10n ** BigInt(fractionDigits)
   const minorUnits = BigInt(whole) * scale
     + BigInt(fraction.padEnd(fractionDigits, '0') || '0')
-  return assertSQLiteInteger(negative ? -minorUnits : minorUnits)
+  return assertInt64(negative ? -minorUnits : minorUnits)
 }
 
 export function minorUnitsToDecimalString(
   minorUnits: bigint,
   currency: string,
 ): string {
-  assertSQLiteInteger(minorUnits)
+  assertInt64(minorUnits)
   const fractionDigits = getCurrencyFractionDigits(currency)
   const scale = 10n ** BigInt(fractionDigits)
   const negative = minorUnits < 0n

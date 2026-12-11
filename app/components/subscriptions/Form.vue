@@ -65,6 +65,20 @@ const currencyOptions = [...new Set([...pickerCurrencies, state.currency])]
 const form = useTemplateRef('form')
 const errorMessage = ref('')
 const submitting = ref(false)
+const snapshot = () => JSON.stringify(Object.fromEntries(Object.entries(state).map(([k, v]) => [k, v instanceof CalendarDate ? v.toString() : v])))
+const initialSnapshot = snapshot()
+const isDirty = computed(() => snapshot() !== initialSnapshot)
+const requiredFilled = computed(() => Boolean(
+  state.name.trim()
+  && state.amount.trim()
+  && state.currency
+  && state.billingCycle
+  && state.status
+  && state.nextBillingDate
+  && Number.isFinite(state.reminderDays),
+))
+const canSubmit = computed(() => requiredFilled.value && (!initial || isDirty.value))
+useUnsavedChanges(() => isDirty.value, () => submitting.value)
 // Server paths that differ from form field names.
 const fieldNames: Record<string, string> = { startedAt: 'startDate' }
 
@@ -158,7 +172,7 @@ async function onSubmit() {
           <UInputDate v-model="state.startDate" />
         </UFormField>
         <UFormField label="Múi giờ bản ghi" name="timezone" :help="`Để trống để dùng múi giờ tài khoản (${accountTimezone}).`" class="form-field">
-          <UInput v-model="state.timezone" autocomplete="off" :placeholder="accountTimezone" />
+          <UInput v-model="state.timezone" autocomplete="off" spellcheck="false" :placeholder="accountTimezone" />
         </UFormField>
         <UFormField label="Nhắc trước (ngày)" name="reminderDays" required class="form-field">
           <UInput v-model.number="state.reminderDays" type="number" min="0" :max="maxReminderDays" step="1" />
@@ -168,7 +182,7 @@ async function onSubmit() {
 
     <footer class="form-actions">
       <UButton :to="cancelTo" color="neutral" variant="outline" class="form-cancel-button">Hủy</UButton>
-      <UButton type="submit" class="form-save-button" :loading="submitting">{{ submitLabel }}</UButton>
+      <UButton type="submit" class="form-save-button" :loading="submitting" :disabled="!canSubmit">{{ submitLabel }}</UButton>
     </footer>
   </UForm>
 </template>

@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 # API-flow smoke test against the production build (run `npm run build` first).
-# Uses a throwaway SQLite file and a random session secret; never touches .data/.
+# Uses a throwaway postgres:17 Docker container and a random session secret; needs Docker.
 # Usage: bash scripts/smoke-api.sh [port]
 set -u
 cd "$(dirname "$0")/.."
 PORT=${1:-3998}
 B=http://localhost:$PORT
-TMP=$(mktemp -d)
-export DATABASE_PATH=$TMP/smoke.db NUXT_APP_SECRET=$(openssl rand -base64 32) PORT APP_URL=$B
+TMP=$(mktemp -d)  # server log and response bodies
+PGPASS=$(openssl rand -hex 16)
+PG=$(docker run -d --rm -e POSTGRES_PASSWORD="$PGPASS" -p 127.0.0.1::5432 postgres:17) || { echo "docker run failed"; exit 1; }
+PGPORT=$(docker port "$PG" 5432/tcp | head -1 | sed 's/.*://')
+export DATABASE_URL=postgres://postgres:$PGPASS@127.0.0.1:$PGPORT/postgres NUXT_APP_SECRET=$(openssl rand -base64 32) PORT APP_URL=$B
 unset RESEND_API_KEY MAIL_FROM  # never send real mail from smoke
 FAILS=0
 PID=
@@ -18,7 +21,7 @@ start() {
   echo "server did not start"; cat "$TMP/server.log"; exit 1
 }
 stop() { [ -n "$PID" ] && kill "$PID" 2>/dev/null; wait "$PID" 2>/dev/null; PID=; }
-trap 'stop; rm -rf "$TMP"' EXIT
+trap 'stop; docker rm -f "$PG" >/dev/null 2>&1; rm -rf "$TMP"' EXIT
 
 # check <label> <expected status> <curl args...>; body is left in $TMP/body
 check() {
@@ -38,7 +41,8 @@ session() {
     -d "{\"email\":\"$1\",\"password\":\"Abcdefg1\"}" "$B/api/auth/login" | sed -n 's/^[Ss]et-[Cc]ookie: nuxt-auth-session=\([^;]*\);.*/\1/p')"
 }
 
-npm run db:migrate >/dev/null 2>&1 || { echo "migrate failed"; exit 1; }
+for _ in $(seq 1 60); do docker exec "$PG" pg_isready -q -h 127.0.0.1 -U postgres && break; sleep 0.5; done
+npm run db:migrate >"$TMP/migrate.log" 2>&1 || { echo "migrate failed"; cat "$TMP/migrate.log"; exit 1; }
 start
 
 check 'register' 201 -d '{"email":"smoke-a@example.test","password":"Abcdefg1"}' "$B/api/auth/register"
@@ -57,6 +61,17 @@ check 'subscription other owner patch 404' 404 -H "$O" -X PATCH -d '{"name":"x"}
 check 'subscription delete' 200 -H "$A" -X DELETE "$B/api/subscriptions/$S"
 check 'subscription restore' 200 -H "$A" -X POST "$B/api/subscriptions/$S/restore"
 check 'subscription history' 200 -H "$A" "$B/api/subscriptions/$S/history"
+
+# Two restores at once on real Postgres: the row lock must let exactly one through (PGlite unit tests cannot race).
+check 'race: delete' 200 -H "$A" -X DELETE "$B/api/subscriptions/$S"
+RACERS=
+for n in 1 2; do curl -s -o /dev/null -w '%{http_code}\n' -H "$A" -X POST "$B/api/subscriptions/$S/restore" > "$TMP/race$n" & RACERS="$RACERS $!"; done
+wait $RACERS  # not a bare wait: the server is a background job too
+RACE=$(sort "$TMP/race1" "$TMP/race2" | tr '\n' ' ')
+curl -s -o "$TMP/body" -H "$A" "$B/api/subscriptions/$S/history"
+RESTORES=$(grep -o '"action":"RESTORE"' "$TMP/body" | wc -l)
+[ "$RACE" = "200 409 " ] && [ "$RESTORES" -eq 2 ] && echo 'ok   race: one of two restores wins' \
+  || { echo "FAIL race: restores got $RACE with $RESTORES RESTORE events (want 200 409, 2)"; FAILS=$((FAILS + 1)); }
 
 check 'warranty create' 201 -H "$A" -d '{"name":"Smoke laptop","category":"Điện tử","purchaseDate":"2024-01-01T00:00:00","warrantyEndsAt":"2025-01-01T00:00:00"}' "$B/api/warranties"
 W=$(id)
@@ -84,7 +99,7 @@ check 'notifications' 200 -H "$A" "$B/api/notifications"
 check 'other owner sees nothing' 200 -H "$O" "$B/api/subscriptions"
 grep -q '"totalItems":0' "$TMP/body" && echo 'ok   other owner list empty' || { echo 'FAIL other owner list'; FAILS=$((FAILS + 1)); }
 
-# Persistence: restart the server on the same database file; the sealed session must survive too.
+# Persistence: restart the server on the same database; the sealed session must survive too.
 stop; start
 check 'persisted after restart' 200 -H "$A" "$B/api/subscriptions/$S"
 

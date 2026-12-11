@@ -6,4 +6,3 @@ export const maxReminderDays = 90
 export const restoreWindowDays = 7
 /** Lifetime of email verification and password reset links. */
 export const tokenTtlMinutes = 15
-export const defaultDatabasePath = '.data/myrenewals.db'

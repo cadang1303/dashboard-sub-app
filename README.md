@@ -23,12 +23,12 @@ MyRenewals is a personal responsive web application for tracking recurring subsc
 | Data fetching/state | Nuxt `useFetch`, `useAsyncData`, `useState` | Avoid an extra state library for this MVP |
 | Validation | Zod | Shared input schemas and server-side validation |
 | Authentication | `nuxt-auth-utils` | Sealed HTTP-only cookie sessions and password hashing |
-| Database | SQLite | File-based database; no database service to run |
+| Database | PostgreSQL 17 (Neon in production) | Vercel functions have no persistent disk, so the database is a managed service |
 | ORM/migrations | Drizzle ORM + Drizzle Kit | Type-safe, SQL-like queries and migrations |
-| SQLite driver | `better-sqlite3` | Mature SQLite driver supported by Drizzle |
+| Postgres driver | `pg` (node-postgres) | Interactive transactions and row locks; works with Neon and plain Postgres alike |
 | Tests | Vitest | Unit tests for business logic and server utilities |
 
-NestJS, PostgreSQL, Prisma, Pinia, and a separate backend app are intentionally removed from the MVP to reduce setup and maintenance. Backend learning continues through Node.js, Nitro handlers, authentication, validation, SQL, Drizzle, database migrations, and automated tests. A later optional exercise can extract the API into NestJS after the MVP is complete.
+NestJS, Prisma, Pinia, and a separate backend app are intentionally removed from the MVP to reduce setup and maintenance. Backend learning continues through Node.js, Nitro handlers, authentication, validation, SQL, Drizzle, database migrations, and automated tests. A later optional exercise can extract the API into NestJS after the MVP is complete.
 
 ## UI framework decision
 
@@ -42,7 +42,7 @@ Read [`docs/INDEX.md`](docs/INDEX.md), then follow the numbered documents. The t
 
 - Node.js 22 LTS or later.
 - Nuxt 4.6 or later (required by the selected `nuxt-auth-utils` version).
-- A persistent writable directory for the SQLite database in production.
+- A PostgreSQL 17 database (Neon on Vercel). Docker for `npm run smoke:api`.
 - Use `nuxt build` and run the Nuxt server output; this app is not a static `nuxt generate` site because authentication and API routes require a server.
 
 ## Local setup
@@ -51,7 +51,8 @@ Requires Node.js 22 or later; development used Node 24. Environment variables go
 
 | Variable | Purpose |
 |---|---|
-| `DATABASE_PATH` | SQLite file path (default `.data/myrenewals.db`) |
+| `DATABASE_URL` | PostgreSQL connection string the app uses (Neon: the pooled URL). Required, also for `npm run dev`. |
+| `DATABASE_URL_UNPOOLED` | Optional direct (non-pooled) URL; `npm run db:migrate` prefers it over `DATABASE_URL`. |
 | `NUXT_APP_SECRET` | Secret that seals the session cookie (nuxt-auth-utils 0.6+), e.g. from `openssl rand -base64 32`. Set it in production; changing it signs every user out. |
 | `RESEND_API_KEY` | Resend key with **sending access** only, used for verification and reset emails. Without it, registration still works but no email is sent (the error is logged). |
 | `MAIL_FROM` | Sender address. The default `MyRenewals <onboarding@resend.dev>` only delivers to the Resend account owner's own address; real users need a sender on a domain verified in Resend. |
@@ -59,34 +60,43 @@ Requires Node.js 22 or later; development used Node 24. Environment variables go
 
 ```bash
 npm install
-npm run db:migrate      # creates the DB directory and applies drizzle/ migrations
+docker run -d --name myr-pg -e POSTGRES_PASSWORD=dev -p 127.0.0.1:5432:5432 postgres:17   # or any Postgres 17
+export DATABASE_URL=postgres://postgres:dev@127.0.0.1:5432/postgres
+npm run db:migrate      # applies drizzle/ migrations
 npm run dev             # http://localhost:3000
 npm test                # Vitest unit/service tests
 npm run typecheck       # nuxt typecheck (vue-tsc): app, server, shared, tests
-npm run check           # typecheck + tests; run before every push (no CI yet)
+npm run check           # typecheck + tests; CI runs it on every pull request
 npm run build && APP_URL=http://localhost:3000 node .output/server/index.mjs
-npm run smoke:api       # API-flow smoke test against the build, on a throwaway DB
+npm run smoke:api       # API-flow smoke test against the build, on a throwaway postgres:17 container (needs Docker)
 ```
 
-Run `npm run db:migrate` before every start after pulling new code; the server does not migrate on boot. Some migrations (0001–0003) check existing data first and stop with `Migration 000N blocked: …` when rows would break a new constraint. A blocked migration changes nothing (it runs in one transaction): back up the database, fix the rows the message names, and run `db:migrate` again.
+Run `npm run db:migrate` before every start after pulling new code; the server does not migrate on boot.
 
-## Backup and restore (SQLite)
+## Deployment (Vercel + Neon)
 
-The database runs in WAL mode, so do not copy the file by hand while the server is running. Use SQLite's online backup instead; it is safe while the app is serving requests:
+GitHub Actions migrates and deploys; Vercel's own git deployments are off (`vercel.json`).
+
+- **Pull request** (`ci.yml`): checks, build and `smoke:api`; then creates the schema-only Neon branch `preview/pr-<n>` (no production data), migrates it, deploys a Vercel preview that uses it, and comments the URL on the PR. Closing the PR deletes the branch (`preview-cleanup.yml`).
+- **Push to `master`** (`deploy.yml`): the same checks, `db:migrate` on production, then `vercel deploy --prod`. One deploy runs at a time.
+
+GitHub settings: secrets `NEON_API_KEY`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `PROD_DATABASE_URL_UNPOOLED`; variable `NEON_PROJECT_ID`.
+Vercel env vars: Production needs `DATABASE_URL` (Neon pooled URL), `NUXT_APP_SECRET`, `APP_URL`, `RESEND_API_KEY`, `MAIL_FROM`; Preview needs the same except `DATABASE_URL`, which each preview deployment gets from its Neon branch.
+In the Neon–Vercel integration, turn off preview branch creation so each PR gets exactly one branch.
+
+Migrations run before the new code is live, so the old code must keep working on the new schema: expand (add columns/tables, nullable or with defaults) → deploy → contract (drop the old parts) in a later release.
+
+## Backup and restore
+
+Neon keeps a restore window (point-in-time restore from the Neon console); use it for production. For a local or extra copy:
 
 ```bash
-node -e "const D=require('better-sqlite3');new D(process.argv[1],{readonly:true}).backup(process.argv[2]).then(()=>console.log('ok'))" \
-  .data/myrenewals.db .data/backups/myrenewals-$(date +%F).db
-# or, with the sqlite3 CLI: sqlite3 .data/myrenewals.db ".backup '.data/backups/myrenewals.db'"
+pg_dump "$DATABASE_URL_UNPOOLED" --format=custom --file=myrenewals-$(date +%F).dump
+pg_restore --clean --if-exists --no-owner --dbname="$DATABASE_URL_UNPOOLED" myrenewals-YYYY-MM-DD.dump
+npm run db:migrate      # brings an older dump up to the current schema
 ```
 
-To restore:
-1. Stop the server.
-2. Replace the database file with the backup and delete any `myrenewals.db-wal` and `myrenewals.db-shm` files next to it.
-3. Run `npm run db:migrate`, which brings an older backup up to the current schema.
-4. Start the server.
-
-Keep backups outside the server's disk, and test a restore now and then. This procedure was verified with `PRAGMA integrity_check` and a restart that kept the data.
+Use a `pg_dump` whose major version is at least the server's (17). Keep dumps off the server, and test a restore now and then.
 
 ## MVP success criteria
 
